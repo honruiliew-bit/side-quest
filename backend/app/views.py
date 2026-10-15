@@ -5,8 +5,9 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .models import Case, LedgerEntry, Message, Proposal, Quest, Receipt, User, aware
-from .engine import current_share, headcount, payout_blocker, payout_due_at, quest_hold, receipt_out, seated, standby
+from .models import Case, LedgerEntry, Message, Proposal, Quest, Receipt, User, aware, utcnow
+from .engine import (current_share, headcount, payout_blocker, payout_due_at, quest_hold, receipt_out, seated, standby,
+                     trip_ends_at)
 from .config import settings
 from .paypal.gateway import paypal_mode
 from .pricing import quest_fee, quest_price, quest_price_table, totals
@@ -54,6 +55,7 @@ def quest_card(q: Quest) -> dict:
         "host": user_out(q.host),
         "faces": [user_out(m.user) for m in people][:q.max_people],
         "tour": bool(q.tour),
+        "trip_over": trip_ends_at(q) <= utcnow(),
     }
 
 

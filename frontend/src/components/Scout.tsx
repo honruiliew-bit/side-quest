@@ -66,10 +66,15 @@ export function Scout() {
     try {
       seen = sessionStorage.getItem(GREETED) === "1";
     } catch {}
-    if (seen) return;
-    const t = window.setTimeout(() => setBubble(true), 2500);
-    return () => window.clearTimeout(t);
-  }, []);
+    // Only on the home page, and only for a few seconds, so it never sits on top of a button.
+    if (seen || path !== "/") return;
+    const show = window.setTimeout(() => setBubble(true), 2500);
+    const hide = window.setTimeout(() => setBubble(false), 14000);
+    return () => {
+      window.clearTimeout(show);
+      window.clearTimeout(hide);
+    };
+  }, [path]);
 
   useEffect(() => {
     if (!open) return;
@@ -124,7 +129,7 @@ export function Scout() {
     <>
       {!open && (
         <div className="scout-launcher fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2 sm:bottom-6 sm:right-6">
-          {bubble && !path.startsWith("/admin") && (
+          {bubble && path === "/" && (
             <div className="scout-bubble toast relative max-w-[240px] rounded-[16px_16px_4px_16px] border-2 border-ink bg-stock px-4 py-3 text-[14px] leading-snug shadow-[0_4px_0_var(--ink)]">
               <button
                 type="button"

@@ -385,3 +385,13 @@ def test_unanswered_seat_offer_lapses(client):
     d = client.get(f"/quests/{qid}").json()
     assert next(p for p in d["proposals"] if p["id"] == swap["id"])["status"] == "declined"
     assert any("didn't confirm the seat in time" in m["body"] for m in d["messages"])
+
+
+def test_member_can_pay_a_demo_invoice_but_nobody_else_can(client):
+    sam = login(client, "sam")
+    due = next(d for d in client.get("/me/books", headers=sam).json()["dues"] if d["status"] == "Open")
+    assert client.post(f"/invoices/{due['id']}/pay-demo", headers=login(client, "hon")).status_code == 404
+    assert client.post(f"/invoices/{due['id']}/pay-demo", headers=sam).status_code == 200
+    after = next(d for d in client.get("/me/books", headers=sam).json()["dues"] if d["id"] == due["id"])
+    assert after["status"] == "Paid"
+    assert client.post(f"/invoices/{due['id']}/pay-demo", headers=sam).status_code == 409

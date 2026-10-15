@@ -107,7 +107,7 @@ function DemoMenu() {
         >
           {personas.length > 0 && (
             <>
-              <p className="px-1 pb-2 text-[13px] text-muted">Demo mode. Switch person to play every side of a quest: Hon hosts, everyone else joins.</p>
+              <p className="px-1 pb-2 text-[13px] text-muted">Demo mode. Switch person to see every side: members hold spots, hosts lock and get paid. Hon hosts the apple picking trip.</p>
               <div className="grid grid-cols-2 gap-1">
                 {personas.filter((p) => !p.is_admin).map((p) => (
                   <button

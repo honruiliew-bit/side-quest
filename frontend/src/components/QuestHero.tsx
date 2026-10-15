@@ -132,6 +132,16 @@ function Fare({ q, onChange }: { q: QuestDetail; onChange: (q: QuestDetail) => v
     note = "This quest didn't run. Every hold was released, so nobody paid anything.";
   }
 
+  // One line on what happens next, for whoever is looking.
+  let nextStep = "PayPal holds your fare. Nothing is charged unless the quest runs.";
+  if (q.status === "on") {
+    nextStep = isHost
+      ? "Lock when you're ready, or by the join deadline. Each hold is charged at the split for everyone who's in."
+      : `It's running. When ${q.host.name} locks it, PayPal charges the final split, never more than ${money(q.hold_cents)}.`;
+  }
+  if (q.status === "locked") nextStep = "Everyone was charged once, at the final split. The host is paid after the trip.";
+  if (q.status === "completed" || q.status === "cancelled") nextStep = "";
+
   const joinable = (q.status === "open" || q.status === "on") && new Date(q.join_by).getTime() > Date.now();
   const activeMine = mine && ["held", "standby", "charged"].includes(mine.status) ? mine : null;
 
@@ -206,7 +216,7 @@ function Fare({ q, onChange }: { q: QuestDetail; onChange: (q: QuestDetail) => v
         </button>
       )}
 
-      <p className="mt-auto text-[13px] text-muted">PayPal holds your fare. Nothing is charged unless the quest runs.</p>
+      <p className="mt-auto text-[13px] text-muted">{nextStep}</p>
       {ask && <ConfirmDialog req={ask} onConfirm={ask.run} onCancel={() => setAsk(null)} />}
     </>
   );

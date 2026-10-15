@@ -146,7 +146,7 @@ function Editor({ draft, setDraft, onPublish, publishing, hostName }: {
           <Field label="Title" className="sm:col-span-2"><input className="field" value={draft.title} onChange={(e) => set("title", e.target.value)} /></Field>
           <Field label="Summary" className="sm:col-span-2"><textarea className="field" rows={2} value={draft.summary} onChange={(e) => set("summary", e.target.value)} /></Field>
           <Field label="Area"><input className="field" value={draft.area} onChange={(e) => set("area", e.target.value)} /></Field>
-          <Field label="Line code"><input className="field uppercase" maxLength={2} value={draft.line_code} onChange={(e) => set("line_code", e.target.value.toUpperCase())} /></Field>
+          <Field label="Short code (2 letters)"><input className="field uppercase" maxLength={2} value={draft.line_code} onChange={(e) => set("line_code", e.target.value.toUpperCase())} /></Field>
           <Field label="From"><input className="field" value={draft.from_label} onChange={(e) => set("from_label", e.target.value)} /></Field>
           <Field label="To"><input className="field" value={draft.to_label} onChange={(e) => set("to_label", e.target.value)} /></Field>
           <Field label="Meet at" className="sm:col-span-2"><input className="field" value={draft.meet_point} onChange={(e) => set("meet_point", e.target.value)} /></Field>
@@ -156,8 +156,8 @@ function Editor({ draft, setDraft, onPublish, publishing, hostName }: {
             <Field label="Back by"><input className="field" type="time" value={draft.end_time} onChange={(e) => set("end_time", e.target.value)} /></Field>
           </div>
           <div className="grid grid-cols-2 gap-4">
-            <Field label="Runs at"><input className="field" type="number" min={2} max={30} value={draft.min_people} onChange={(e) => set("min_people", +e.target.value)} /></Field>
-            <Field label="Most people"><input className="field" type="number" min={2} max={40} value={draft.max_people} onChange={(e) => set("max_people", +e.target.value)} /></Field>
+            <Field label="Runs with at least"><input className="field" type="number" min={2} max={30} value={draft.min_people} onChange={(e) => set("min_people", +e.target.value)} /></Field>
+            <Field label="Room for"><input className="field" type="number" min={2} max={40} value={draft.max_people} onChange={(e) => set("max_people", +e.target.value)} /></Field>
           </div>
           <Field label="Join deadline, hours before leaving"><input className="field" type="number" min={1} max={336} value={draft.join_by_hours_before} onChange={(e) => set("join_by_hours_before", +e.target.value)} /></Field>
         </fieldset>

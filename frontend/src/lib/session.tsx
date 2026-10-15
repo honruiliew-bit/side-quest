@@ -19,7 +19,8 @@ type Session = {
 
 const Ctx = createContext<Session | null>(null);
 
-const DEFAULT_PERSONA = "hon"; // The host: My money opens on the host desk, the richest view for a first visit.
+// A first visit starts as Leo, a member who hasn't joined the featured quest yet, so the first thing to try is holding a spot.
+const DEFAULT_PERSONA = "leo";
 const USER_KEY = "sidequest.user";
 
 export function SessionProvider({ children }: { children: React.ReactNode }) {
@@ -93,6 +94,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         }
         if (!restored && cfg.demo_mode) {
           await signInAs(cached?.persona || DEFAULT_PERSONA);
+          if (!cached) toast("You're Leo, a demo member. Switch person any time from the menu at the top right.");
         }
       } catch (e) {
         toast(e instanceof Error ? e.message : "Couldn't load Sidequest.", "error");

@@ -106,6 +106,23 @@ def refresh_books(user: User = Depends(require_user), db: Session = Depends(get_
     return {"checked": len(invoices), "changed": changed}
 
 
+@router.post("/invoices/{invoice_id}/pay-demo")
+def pay_demo_invoice(invoice_id: str, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    """Demo and mock invoices have no PayPal page to pay on. This stands in for paying one, for the person who owes it."""
+    inv = db.get(Invoice, invoice_id)
+    if not inv or inv.user_id != user.id:
+        raise HTTPException(404, "Invoice not found.")
+    if inv.provider != "sim" and paypal_mode() != "mock":
+        raise HTTPException(409, "Pay this invoice on PayPal.")
+    if inv.status != "sent":
+        raise HTTPException(409, "This invoice is already settled.")
+    with engine.quest_lock(inv.quest_id):
+        db.refresh(inv)
+        engine.mark_invoice(db, inv, "paid", confirmed=True)
+        db.commit()
+    return {"ok": True}
+
+
 class RemindIn(BaseModel):
     subject: str = Field(default="", max_length=200)
     note: str = Field(min_length=1, max_length=2000)

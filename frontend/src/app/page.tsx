@@ -40,7 +40,7 @@ export default function Home() {
   }, [ready, toast]);
 
   const listed = (quests ?? []).filter((q) => !q.tour);
-  const upcoming = listed.filter((q) => ["open", "on", "locked"].includes(q.status));
+  const upcoming = listed.filter((q) => ["open", "on", "locked"].includes(q.status) && !q.trip_over);
   const arrived = listed.filter((q) => q.status === "completed");
 
   return (

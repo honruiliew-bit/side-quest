@@ -265,7 +265,7 @@ export default function JoinPage({ params }: { params: { id: string } }) {
       </main>
 
       {joinable && !mine && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-ink bg-stock px-4 py-3 md:hidden">
+        <div className="join-cta fixed inset-x-0 bottom-0 z-30 border-t-2 border-ink bg-stock px-4 py-3 md:hidden">
           <div className="flex items-center justify-between gap-3">
             <div>
               <div className="label">Up to</div>

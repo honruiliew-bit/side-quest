@@ -445,6 +445,13 @@ textarea.field {
 @media (max-width: 960px) {
   body[data-tour="on"] .scout-launcher { bottom: 15rem; }
 }
+/* On phones, stay above the invite page's Hold bar, and skip the greeting so it never covers a button. */
+@media (max-width: 767px) {
+  body:has(.join-cta) .scout-launcher { bottom: 6.5rem; }
+}
+@media (max-width: 639px) {
+  .scout-bubble { display: none; }
+}
 @media (prefers-reduced-motion: reduce) {
   .scout-blink, .scout-bob, .scout-drawer { animation: none; }
 }

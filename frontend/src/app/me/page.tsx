@@ -40,11 +40,25 @@ export default function MyMoney() {
   const [ledger, setLedger] = useState<LedgerRow[] | null>(null);
   const [mode, setMode] = useState<"view" | "edit">("view");
   const [checking, setChecking] = useState(false);
+  const [paying, setPaying] = useState<string | null>(null);
 
   const load = useCallback(() => {
     api<Me>("/me").then(setMe).catch((e) => toast(e.message, "error"));
     api<Books>("/me/books").then(setBooks).catch((e) => toast(e.message, "error"));
   }, [toast]);
+
+  const payDemo = async (id: string) => {
+    setPaying(id);
+    try {
+      await api(`/invoices/${id}/pay-demo`, { method: "POST" });
+      toast("Invoice paid.");
+      load();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "That didn't work.", "error");
+    } finally {
+      setPaying(null);
+    }
+  };
 
   useEffect(() => {
     if (!ready || !user) return;
@@ -167,7 +181,12 @@ export default function MyMoney() {
                     {d.source === "Sandbox" ? (
                       <a className="btn btn-money" href={`https://www.sandbox.paypal.com/invoice/p/#${d.paypal_id}`} target="_blank" rel="noreferrer">Pay on PayPal</a>
                     ) : (
-                      <span className="chip chip-sim">Demo invoice</span>
+                      <div className="flex flex-col items-end gap-1">
+                        <button className="btn btn-money btn-sm" disabled={paying === d.id} onClick={() => payDemo(d.id)}>
+                          {paying === d.id ? "Paying" : "Pay invoice"}
+                        </button>
+                        <span className="text-[12px] text-muted">Demo invoice, payment simulated</span>
+                      </div>
                     )}
                   </li>
                 );

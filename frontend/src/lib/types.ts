@@ -54,6 +54,7 @@ export type QuestCard = {
   host: UserLite;
   faces: UserLite[];
   tour: boolean;
+  trip_over: boolean;
 };
 
 export type CostLine = { label: string; cents: number; split: "shared" | "each" };
