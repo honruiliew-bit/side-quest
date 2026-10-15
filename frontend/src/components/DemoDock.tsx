@@ -10,9 +10,9 @@ export function DemoDock({ q, onChange }: { q: QuestDetail; onChange: (q: QuestD
   const { config, toast } = useSession();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
-  if (!config?.demo_mode) return null;
-
   const open_ = q.status === "open" || q.status === "on";
+  // Only useful while people can still join. The guided tour hides it too, since the tour has its own buttons.
+  if (!config?.demo_mode || !open_) return null;
   const toMin = Math.max(1, q.min_people - q.headcount);
 
   const run = async (key: string, path: string, json: unknown, done: string) => {
@@ -29,7 +29,7 @@ export function DemoDock({ q, onChange }: { q: QuestDetail; onChange: (q: QuestD
   };
 
   return (
-    <div className="fixed bottom-4 left-4 z-40">
+    <div className="demo-dock fixed bottom-4 left-4 z-40">
       {open ? (
         <div className="toast w-[280px] rounded-md border-2 border-ink bg-stock p-4 shadow-[0_6px_0_var(--ink)]" role="region" aria-label="Demo controls">
           <div className="flex items-center justify-between">
@@ -57,7 +57,8 @@ export function DemoDock({ q, onChange }: { q: QuestDetail; onChange: (q: QuestD
         </div>
       ) : (
         <button className="btn btn-ghost btn-sm bg-stock" onClick={() => setOpen(true)} aria-expanded={false}>
-          Demo: simulate people
+          <span className="sm:hidden">Demo</span>
+          <span className="hidden sm:inline">Demo: simulate people</span>
         </button>
       )}
     </div>

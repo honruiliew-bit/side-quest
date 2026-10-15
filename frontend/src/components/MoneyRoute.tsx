@@ -12,8 +12,8 @@ export function MoneyRoute({ q }: { q: QuestDetail }) {
       detail: cancelled
         ? "Every hold was released"
         : q.status === "open" || q.status === "on"
-          ? `${q.headcount} holds, ${money(q.money.held_cents)} held by PayPal`
-          : `${q.headcount} holds at ${money(q.hold_cents)}`,
+          ? `${q.headcount} ${q.headcount === 1 ? "hold" : "holds"}, ${money(q.money.held_cents)} held by PayPal`
+          : `${q.headcount} ${q.headcount === 1 ? "hold" : "holds"} at ${money(q.hold_cents)}`,
       api: "Orders v2, intent AUTHORIZE",
     },
     {

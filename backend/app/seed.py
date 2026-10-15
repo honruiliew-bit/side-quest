@@ -350,7 +350,7 @@ def seed_cases(db: Session, p: dict[str, User]) -> None:
         _join(db, kb, p[who])
     db.refresh(kb)
     engine.lock(db, kb, reason="Theo locked the quest.")
-    trip = now - timedelta(hours=8)
+    trip = (now - timedelta(hours=8)).replace(minute=0, second=0, microsecond=0)
     kb.starts_at, kb.ends_at = trip - timedelta(hours=2), trip + timedelta(hours=3)
     kb.join_by = trip - timedelta(days=2)
     engine.say(db, kb, "Wind picked up around 11 and the guide called it early.", role="user", user=p["sam"])

@@ -16,10 +16,15 @@ const EXAMPLES = [
   "Sunrise hike, train from Grand Central",
 ];
 
-function priceAt(lines: CostLine[], n: number) {
+type Fees = { booking_bps: number; booking_fixed_cents: number; host_bps: number };
+
+/** Same math as the server: each share of the costs, plus Sidequest's booking fee on top. */
+function priceAt(lines: CostLine[], n: number, fees?: Fees) {
   const shared = lines.filter((l) => l.split === "shared").reduce((a, l) => a + l.cents, 0);
   const each = lines.filter((l) => l.split !== "shared").reduce((a, l) => a + l.cents, 0);
-  return Math.ceil(shared / n) + each;
+  const base = Math.ceil(shared / n) + each;
+  const fee = fees && base > 0 ? Math.ceil((base * fees.booking_bps) / 10_000) + fees.booking_fixed_cents : 0;
+  return base + fee;
 }
 
 export default function NewQuest() {
@@ -114,15 +119,16 @@ function Editor({ draft, setDraft, onPublish, publishing, hostName }: {
   publishing: boolean;
   hostName: string;
 }) {
+  const { config } = useSession();
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft({ ...draft, [k]: v });
   const setLine = (i: number, patch: Partial<CostLine>) => set("cost_lines", draft.cost_lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   const setStop = (i: number, patch: Partial<Stop>) => set("itinerary", draft.itinerary.map((s, j) => (j === i ? { ...s, ...patch } : s)));
   const tiers = useMemo(() => {
     if (!draft.cost_lines.length || draft.min_people < 1) return [];
     const out = [];
-    for (let n = draft.min_people; n <= Math.max(draft.min_people, draft.max_people); n++) out.push({ n, cents: priceAt(draft.cost_lines, n) });
+    for (let n = draft.min_people; n <= Math.max(draft.min_people, draft.max_people); n++) out.push({ n, cents: priceAt(draft.cost_lines, n, config?.fees) });
     return out;
-  }, [draft.cost_lines, draft.min_people, draft.max_people]);
+  }, [draft.cost_lines, draft.min_people, draft.max_people, config?.fees]);
   const valid = draft.title.trim().length >= 3 && draft.cost_lines.length > 0 && draft.max_people >= draft.min_people && draft.min_people >= 2;
 
   return (
@@ -207,6 +213,12 @@ function Editor({ draft, setDraft, onPublish, publishing, hostName }: {
             </div>
             {tiers.length > 1 && (
               <p className="mt-1 text-[14px] text-muted">Drops to {money(tiers[tiers.length - 1].cents)} if {tiers[tiers.length - 1].n} join.</p>
+            )}
+            {config?.fees && (config.fees.booking_bps > 0 || config.fees.booking_fixed_cents > 0) && (
+              <p className="mt-1 text-[13px] text-muted">
+                Includes Sidequest&apos;s booking fee ({config.fees.booking_bps / 100}%{config.fees.booking_fixed_cents ? ` + ${money(config.fees.booking_fixed_cents)}` : ""} per person).
+                {config.fees.host_bps ? ` Sidequest keeps ${config.fees.host_bps / 100}% of your payout.` : " You get the costs back in full."}
+              </p>
             )}
           </div>
           <div className="flex flex-wrap gap-2">

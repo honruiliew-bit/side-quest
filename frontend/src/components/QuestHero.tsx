@@ -129,7 +129,7 @@ function Fare({ q, onChange }: { q: QuestDetail; onChange: (q: QuestDetail) => v
   if (q.status === "cancelled") {
     label = "Charged";
     amount = 0;
-    note = "The quest didn't reach its minimum. Every hold was released.";
+    note = "This quest didn't run. Every hold was released, so nobody paid anything.";
   }
 
   const joinable = (q.status === "open" || q.status === "on") && new Date(q.join_by).getTime() > Date.now();
@@ -167,6 +167,23 @@ function Fare({ q, onChange }: { q: QuestDetail; onChange: (q: QuestDetail) => v
           action: `Charge ${q.headcount} × ${money(q.share_cents)}`,
         })}>
           {busy === "lock" ? "Charging" : "Lock and charge everyone"}
+        </button>
+      )}
+      {isHost && q.status === "open" && (
+        <p className="rounded border-2 border-dashed border-ink/40 p-3 text-[14px]">
+          You can lock and charge once {q.min_people} people hold a spot. If it doesn&apos;t fill by the deadline, every hold is
+          released and nobody pays.
+        </p>
+      )}
+      {isHost && (q.status === "open" || q.status === "on") && (
+        <button className="self-start text-[13px] font-semibold text-muted underline hover:text-stamp" disabled={!!busy}
+          onClick={() => act("cancel", `/quests/${q.id}/cancel`, "Quest cancelled. Every hold was released.", {
+            title: "Cancel this quest?",
+            body: `PayPal releases all ${q.headcount + q.standby_count} holds right away. Nobody is charged, and the quest can't be reopened.`,
+            action: "Cancel and release every hold",
+            tone: "danger",
+          })}>
+          {busy === "cancel" ? "Cancelling" : "Cancel this quest"}
         </button>
       )}
       {q.status === "locked" && <PayoutStatus q={q} onChange={onChange} />}

@@ -42,7 +42,8 @@ export function CaseThread({ c, q, onChange }: { c: QuestCase; q: QuestDetail; o
           {firstReply ? "Your side" : "Message Sidequest"}
         </label>
         <textarea id={`thread-${c.id}`} className="field" rows={2} value={text} onChange={(e) => setText(e.target.value)} minLength={2} required
-          placeholder={firstReply ? "What happened, and anything you've already done about it" : "Only Sidequest and the other side of this report see this"} />
+          placeholder={firstReply ? "What happened, and anything you've already done about it" : "Add details for Sidequest"} />
+        <span className="text-[12px] text-muted">Private: only Sidequest and the other side of this report see it.</span>
         <button className="btn btn-ink btn-sm self-start" disabled={busy} type="submit">{busy ? "Sending..." : "Send to Sidequest"}</button>
       </form>
     </div>

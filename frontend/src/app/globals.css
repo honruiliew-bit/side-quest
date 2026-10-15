@@ -448,3 +448,6 @@ textarea.field {
 @media (prefers-reduced-motion: reduce) {
   .scout-blink, .scout-bob, .scout-drawer { animation: none; }
 }
+
+/* The guided tour has its own controls, so the demo dock steps aside while it's open. */
+body[data-tour="on"] .demo-dock { display: none; }

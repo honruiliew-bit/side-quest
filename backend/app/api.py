@@ -84,7 +84,7 @@ def health():
 
 
 @router.get("/config")
-def config():
+def config(db: Session = Depends(get_db)):
     show_buyer = settings.demo_mode and paypal_mode() == "sandbox" and settings.demo_buyer_email
     return {
         "demo_buyer": {"email": settings.demo_buyer_email, "password": settings.demo_buyer_password} if show_buyer else None,
@@ -96,7 +96,15 @@ def config():
         "model": settings.anthropic_model if settings.ai_enabled else None,
         "mcp_url": f"{settings.public_api_url}/mcp/",
         "demo_reset": _demo_reset_label(),
+        # Today's fees, so the quest builder can show the exact price before anything is posted.
+        "fees": _current_fees(db),
     }
+
+
+def _current_fees(db: Session) -> dict:
+    s = fees.current_schedule(db)
+    db.commit()
+    return {"booking_bps": s.booking_bps, "booking_fixed_cents": s.booking_fixed_cents, "host_bps": s.host_bps}
 
 
 def _demo_reset_label() -> str | None:
@@ -201,7 +209,9 @@ def my_ledger(user: User = Depends(require_user), db: Session = Depends(get_db))
 def list_quests(status: str = "active", db: Session = Depends(get_db)):
     stmt = select(Quest).where(Quest.tour.isnot(True)).order_by(Quest.starts_at)
     if status == "active":
-        stmt = stmt.where(Quest.status.in_(["open", "on", "locked"]))
+        # Departures: quests that haven't happened yet. A trip that already ran waits for its payout off the board.
+        rows = db.scalars(stmt.where(Quest.status.in_(["open", "on", "locked"]))).all()
+        return [quest_card(q) for q in rows if engine.trip_ends_at(q) > utcnow()]
     elif status != "all":
         stmt = stmt.where(Quest.status == status)
     return [quest_card(q) for q in db.scalars(stmt)]

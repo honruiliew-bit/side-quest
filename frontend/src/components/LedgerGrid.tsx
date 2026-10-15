@@ -15,6 +15,7 @@ import {
 } from "ag-grid-community";
 import { money, timeAgo } from "@/lib/format";
 import { API, EVENT } from "@/lib/ledger";
+import { useWide } from "@/lib/useWide";
 import type { LedgerEntry, LedgerKind } from "@/lib/types";
 
 ModuleRegistry.registerModules([AllCommunityModule]);
@@ -126,6 +127,7 @@ export function LedgerGrid({
   staff?: boolean;
 }) {
   const apiRef = useRef<GridApi<Row> | null>(null);
+  const roomy = useWide(700); // phones get two columns: what happened and how much
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
   const [total, setTotal] = useState<Row[]>([]);
@@ -223,8 +225,28 @@ export function LedgerGrid({
         minWidth: 220,
       });
     }
+    if (!roomy) {
+      return cols
+        .filter((c) => c.colId === "event" || c.colId === "amount")
+        .map((c) => (c.colId === "event"
+          ? {
+              ...c, flex: 1, minWidth: 0,
+              cellRenderer: ({ data }: ICellRendererParams<Row>) => {
+                if (!data) return null;
+                if (data.pinned) return <span className="font-bold">{data.note}</span>;
+                const when = data.created_at ? timeAgo(data.created_at, data.quest?.tz ?? tz ?? "America/New_York") : "";
+                return (
+                  <span className="flex h-full flex-col justify-center leading-tight">
+                    <span>{EVENT[data.kind]}{data.user ? `, ${data.user.name}` : ""}</span>
+                    <span className="truncate text-[12px] text-muted">{[when, showQuest ? data.quest?.title : null].filter(Boolean).join(" · ")}</span>
+                  </span>
+                );
+              },
+            }
+          : { ...c, width: 110 }));
+    }
     return cols;
-  }, [paypalMode, showQuest, tz, SourceCell, staff]);
+  }, [paypalMode, showQuest, tz, SourceCell, staff, roomy]);
 
   const refreshTotal = useCallback(() => {
     const api = apiRef.current;

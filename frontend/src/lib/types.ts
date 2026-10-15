@@ -180,6 +180,7 @@ export type AppConfig = {
   model: string | null;
   mcp_url: string;
   demo_reset: string | null;
+  fees: { booking_bps: number; booking_fixed_cents: number; host_bps: number };
 };
 
 export type Draft = {
