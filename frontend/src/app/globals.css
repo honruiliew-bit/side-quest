@@ -450,4 +450,5 @@ textarea.field {
 }
 
 /* The guided tour has its own controls, so the demo dock steps aside while it's open. */
-body[data-tour="on"] .demo-dock { display: none; }
+body[data-tour="on"] .demo-dock,
+body[data-tour="on"] .scout-bubble { display: none; }

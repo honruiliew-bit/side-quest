@@ -124,8 +124,8 @@ export function Scout() {
     <>
       {!open && (
         <div className="scout-launcher fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2 sm:bottom-6 sm:right-6">
-          {bubble && (
-            <div className="toast relative max-w-[240px] rounded-[16px_16px_4px_16px] border-2 border-ink bg-stock px-4 py-3 text-[14px] leading-snug shadow-[0_4px_0_var(--ink)]">
+          {bubble && !path.startsWith("/admin") && (
+            <div className="scout-bubble toast relative max-w-[240px] rounded-[16px_16px_4px_16px] border-2 border-ink bg-stock px-4 py-3 text-[14px] leading-snug shadow-[0_4px_0_var(--ink)]">
               <button
                 type="button"
                 onClick={dismissBubble}

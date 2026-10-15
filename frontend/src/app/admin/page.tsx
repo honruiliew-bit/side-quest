@@ -86,7 +86,7 @@ export default function Admin() {
             <div className="grid grid-cols-3 gap-3">
               <Tile label="Open cases" value={String(data.open_cases)} tone={data.open_cases ? "stamp" : "ink"} />
               <Tile label="Held for hosts" value={money(t.escrow_cents)} />
-              <Tile label="Net revenue" value={money(t.net_revenue_cents)} tone="money" note={`${pct(t.take_rate_bps)} take`} />
+              <Tile label="Net revenue" value={money(t.net_revenue_cents)} tone="money" note={`After PayPal fees. ${pct(t.take_rate_bps)} of volume`} />
             </div>
           )}
         </div>

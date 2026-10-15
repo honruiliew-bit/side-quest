@@ -160,6 +160,8 @@ def test_fee_changes_apply_to_new_quests_only_and_are_logged(client):
     new = client.post("/quests", json=draft, headers=hon).json()
     d = client.get(f"/quests/{new['id']}").json()
     assert d["fee_bps"] == 800 and d["fee_fixed_cents"] == 0
+    tour = client.get(f"/quests/{client.post('/demo/tour').json()['id']}").json()
+    assert (tour["fee_bps"], tour["fee_fixed_cents"]) == (600, 50)
     preview = client.post("/admin/fees/preview", headers=kai, json={
         "booking_bps": 600, "booking_fixed_cents": 50, "host_bps": 0, "base_cents": 10000, "people": 5}).json()
     assert preview["price_cents"] == 10650 and preview["host_gets_cents"] == 10000

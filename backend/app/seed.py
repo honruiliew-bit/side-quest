@@ -89,7 +89,11 @@ def make_tour(db: Session) -> Quest:
     p = ensure_personas(db)
     sat = _next_weekday(5, min_days=3)
     now = datetime.now(TZ)
-    q = _quest(db, p["hon"], tour=True, **_hero(sat, now))
+    # The tour always uses launch fees, so prices match the tour copy and the video even after
+    # another judge changes the fee schedule as Kai.
+    s = fees.settings
+    q = _quest(db, p["hon"], tour=True, fee_bps=s.booking_fee_bps, fee_fixed_cents=s.booking_fee_fixed_cents,
+               host_fee_bps=s.host_fee_bps, **_hero(sat, now))
     for who in ("hon", "maya", "dev", "priya"):
         _join(db, q, p[who])
     db.flush()
