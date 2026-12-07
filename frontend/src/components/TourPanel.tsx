@@ -33,7 +33,7 @@ function scrollTo(id: string) {
   }, 120);
 }
 
-/** The guided demo: a private quest and the whole PayPal lifecycle in five clicks.
+/** The guided demo: a private quest and the whole PayPal lifecycle in six steps.
  *  Docked at the bottom so it never covers the ticket or the PayPal button. */
 export function TourPanel({ q, onChange }: { q: QuestDetail; onChange: (q: QuestDetail) => void }) {
   const { user, config, signInAs, toast } = useSession();
@@ -62,7 +62,10 @@ export function TourPanel({ q, onChange }: { q: QuestDetail; onChange: (q: Quest
   const offeredTo = swapOffered ? q.standby.find((m) => m.id === swapOffered.result?.awaiting)?.user : undefined;
   const settlePending = q.proposals.find((p) => p.status === "pending" && p.actions.some((a) => a.type === "invoice"));
   const invoiced = q.ledger.some((e) => e.kind === "invoice");
-  const hasReceipt = q.receipts.some((r) => r.status !== "removed" && r.status !== "rejected");
+  const live = q.receipts.filter((r) => r.status !== "removed" && r.status !== "rejected");
+  const hasReceipt = live.some((r) => r.cost_line === "Gas and tolls");
+  const vanReceipt = live.some((r) => r.cost_line === "Minivan rental");
+  const claimed = q.ledger.some((e) => e.kind === "payout");
   const filled = q.standby.length > 0 || q.stage >= 3;
   const room = Math.max(q.max_people - held.length, 0);
 
@@ -81,11 +84,27 @@ export function TourPanel({ q, onChange }: { q: QuestDetail; onChange: (q: Quest
     },
     {
       id: "lock", who: "hon", title: "It's on: lock and charge",
-      body: "More people join, so everyone's share drops. The host locks, PayPal charges each person the final split, and the money goes straight to the host to rent the van. Nobody fronts it.",
+      body: "More people join, so everyone's share drops. The host locks the quest and PayPal charges each person the final split, never more than they approved. Sidequest holds the money.",
       done: q.stage >= 3, action: "Fill the van and lock", target: "money-h",
       run: async () => {
         if (!filled) await post(`/demo/quests/${q.id}/crowd`, { count: room + 1 });
         await post(`/quests/${q.id}/lock`);
+      },
+    },
+    {
+      id: "claim", who: "hon", title: "Book the van, claim it back",
+      body: vanReceipt
+        ? `Claude checked the receipt. Sidequest already holds everyone's money, so ${money(q.payout?.claim?.cents ?? 0)} goes to Hon's PayPal straight away. Nobody gets asked to pay him back.`
+        : "Everyone has paid in, so Hon rents the van knowing nobody owes him anything. He adds the rental receipt and Claude checks it.",
+      done: claimed, action: vanReceipt ? "Claim it back" : "Add the van receipt", target: "money-h",
+      run: async () => {
+        if (vanReceipt) {
+          await post(`/quests/${q.id}/claim`);
+        } else {
+          const blob = await sampleReceipt(new Date().toISOString(), q.tz, "van");
+          const res = await uploadReceipt(q.id, blob, "sample-van-receipt.png", { total_cents: 18000, cost_line: "Minivan rental" });
+          onChange(res.quest);
+        }
       },
     },
     swapOffered && offeredTo?.persona
@@ -135,9 +154,9 @@ export function TourPanel({ q, onChange }: { q: QuestDetail; onChange: (q: Quest
       },
     },
     {
-      id: "payout", who: "any", title: "Close the books",
-      body: `The host already had the van money from the lock. Closing the books passes on paid invoices and releases standby holds. Normally this waits ${q.payout?.hold_hours ?? 24} hours after the trip, unless someone reports a problem. The demo skips the wait, not the checks.`,
-      done: q.status === "completed", action: "Close the books now", target: "money-h",
+      id: "payout", who: "any", title: "The rest goes to the host",
+      body: `Whatever wasn't claimed against a receipt goes to the host ${q.payout?.hold_hours ?? 24} hours after the trip, unless someone reports a problem. The demo skips the wait, not the checks.`,
+      done: q.status === "completed", action: "Pay the host now", target: "money-h",
       run: async () => {
         await post(`/demo/quests/${q.id}/payout`);
       },
@@ -233,7 +252,7 @@ export function TourPanel({ q, onChange }: { q: QuestDetail; onChange: (q: Quest
           ) : (
             <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center">
               <p className="flex-1 text-[14px] leading-snug">
-                <strong>That's the whole thing.</strong> The group paid in before the host booked, a dropout got refunded, and extra costs became invoices. Nobody fronted or chased anything.
+                <strong>That's the whole thing.</strong> A hold, a charge at the real split, the host paid back the moment he showed a receipt, a refund for a dropout and invoices for the extra gas.
                 <span className="block text-muted">When something goes wrong, Sidequest staff decide, not the host. See how a report is handled.</span>
               </p>
               <div className="flex shrink-0 flex-wrap gap-2">

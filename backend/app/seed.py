@@ -256,15 +256,10 @@ def _past_trip(db: Session, host: User, members: list[User], *, days_ago: int, o
             inv.paid_at = q.ends_at + timedelta(days=2)
 
     # Put every money event at a believable time around the trip.
-    # The first payout is the booking money at lock. Later ones pass on invoices paid after the trip.
-    when = {"hold": -8, "reauthorize": -2, "charge": -1, "release": -1, "refund": 1, "payout": 3,
+    when = {"hold": -8, "reauthorize": -2, "charge": -1, "release": -1, "refund": 1, "payout": 1,
             "invoice": 1, "invoice_paid": 3}
-    first_payout = True
-    for i, e in enumerate(db.scalars(select(LedgerEntry).where(LedgerEntry.quest_id == q.id).order_by(LedgerEntry.created_at))):
-        days = when.get(e.kind, 0)
-        if e.kind == "payout" and first_payout:
-            days, first_payout = -1, False
-        e.created_at = q.starts_at + timedelta(days=days, minutes=7 * i)
+    for i, e in enumerate(db.scalars(select(LedgerEntry).where(LedgerEntry.quest_id == q.id))):
+        e.created_at = q.starts_at + timedelta(days=when.get(e.kind, 0), minutes=7 * i)
     for inv in db.scalars(select(Invoice).where(Invoice.quest_id == q.id)):
         inv.created_at = q.ends_at + timedelta(days=1)
         if inv.reminders:
@@ -340,7 +335,7 @@ def _backdate(db: Session, target: str, when: datetime) -> None:
 def seed_cases(db: Session, p: dict[str, User]) -> None:
     now = datetime.now(TZ)
 
-    # 1. Waiting on a decision. The trip ended this afternoon, so the books close tomorrow.
+    # 1. Waiting on a decision. The trip ended this afternoon, so the payout is due tomorrow.
     kb = _quest(
         db, p["theo"], line_code="JB",
         title="Jamaica Bay guided kayak and sunset", area="Jamaica Bay, Queens",
@@ -403,14 +398,14 @@ def seed_cases(db: Session, p: dict[str, User]) -> None:
                    disputed_cents=theo.charged_cents, status="resolved", decision="release",
                    host_response="Hertz had the car late. I called ahead and we still did the full hike.",
                    host_responded_at=when + timedelta(hours=2),
-                   resolution_note="Late pickup, but the trip ran in full and nobody missed a paid stop. No refund.",
+                   resolution_note="Late pickup, but the trip ran in full and nobody missed a paid stop. Payout released.",
                    resolved_by=p["kai"].id, resolved_at=when + timedelta(hours=6), created_at=when)
         db.add(old)
         db.flush()
         db.add(AuditLog(actor_id=p["theo"].id, action="case_opened", target=old.id, created_at=when,
                         summary=f"Theo reported a problem on {ck.code}: {old.reason}"))
         db.add(AuditLog(actor_id=p["kai"].id, action="case_resolved", target=old.id, created_at=old.resolved_at,
-                        summary=f"Kai resolved a report on {ck.code}: closed it with no refund. {old.resolution_note}",
+                        summary=f"Kai resolved a report on {ck.code}: released the payout. {old.resolution_note}",
                         detail={"decision": "release"}))
     db.flush()
 

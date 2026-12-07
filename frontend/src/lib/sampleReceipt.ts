@@ -2,7 +2,7 @@
  * Draws a sample gas receipt for the guided demo, dated on the quest's trip day.
  * It is labelled as a demo sample on its face, so it can never pass for a real purchase.
  */
-export async function sampleReceipt(isoDate: string, tz: string): Promise<Blob> {
+export async function sampleReceipt(isoDate: string, tz: string, kind: "gas" | "van" = "gas"): Promise<Blob> {
   const w = 520;
   const h = 760;
   const canvas = document.createElement("canvas");
@@ -28,18 +28,33 @@ export async function sampleReceipt(isoDate: string, tz: string): Promise<Blob> 
   center("SAMPLE RECEIPT, SIDEQUEST DEMO", 16);
   c.fillStyle = "#111111";
   mono(30, "700");
-  center("ROUTE 9 FUEL", 90);
-  mono(18);
-  center("Fishkill, NY", 132);
-  center(`Date ${date}   4:52 PM`, 162);
-  c.fillRect(40, 204, w - 80, 2);
-  mono(20);
-  row("Unleaded 18.84 gal", "$71.40", 230);
-  row("  @ $3.79 / gal", "", 260);
-  row("E-ZPass reload", "$23.60", 300);
-  c.fillRect(40, 350, w - 80, 2);
-  mono(26, "700");
-  row("TOTAL", "$95.00", 372);
+  if (kind === "van") {
+    center("MIDTOWN CAR RENTAL", 90);
+    mono(18);
+    center("W 42nd St, New York, NY", 132);
+    center(`Date ${date}   9:15 AM`, 162);
+    c.fillRect(40, 204, w - 80, 2);
+    mono(20);
+    row("Minivan, 7 seats, 1 day", "$164.00", 230);
+    row("Taxes and fees", "$16.00", 260);
+    row("Mileage", "Unlimited", 300);
+    c.fillRect(40, 350, w - 80, 2);
+    mono(26, "700");
+    row("TOTAL", "$180.00", 372);
+  } else {
+    center("ROUTE 9 FUEL", 90);
+    mono(18);
+    center("Fishkill, NY", 132);
+    center(`Date ${date}   4:52 PM`, 162);
+    c.fillRect(40, 204, w - 80, 2);
+    mono(20);
+    row("Unleaded 18.84 gal", "$71.40", 230);
+    row("  @ $3.79 / gal", "", 260);
+    row("E-ZPass reload", "$23.60", 300);
+    c.fillRect(40, 350, w - 80, 2);
+    mono(26, "700");
+    row("TOTAL", "$95.00", 372);
+  }
   mono(18);
   row("Paid with card ending 4242", "", 420);
   c.fillRect(40, 470, w - 80, 2);

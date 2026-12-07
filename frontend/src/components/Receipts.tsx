@@ -119,10 +119,11 @@ export function SettleUp({ q, onChange }: { q: QuestDetail; onChange: (q: QuestD
   return (
     <div className="flex flex-col gap-3 border-t-2 border-dashed border-ink pt-4">
       <div>
-        <div className="font-bold">Settle up after the trip</div>
+        <div className="font-bold">Receipts</div>
         <p className="mt-1 text-[14px] text-muted">
-          Add the receipts for shared costs. {aiOff ? "Enter each total." : "Claude reads each one and checks it."} The difference
-          from the {money(q.shared_cents)} estimate becomes refunds, or PayPal invoices with the receipts attached.
+          Paid for the van or the cabin? Add the receipt now. {aiOff ? "Enter each total." : "Claude reads each one and checks it."} Once
+          it&apos;s checked you can claim it back straight away. After the trip, the difference from the {money(q.shared_cents)} estimate
+          becomes refunds, or PayPal invoices with the receipts attached.
         </p>
       </div>
       {aiOff && (

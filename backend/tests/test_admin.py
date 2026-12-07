@@ -101,18 +101,16 @@ def test_admin_decides_a_report_and_the_payout_follows_the_books(client):
     out = r.json()
     assert out["status"] == "resolved" and out["quest"]["status"] == "completed"
     m = out["money"]
-    # 5 x $86.36 charged, Sidequest keeps 5 x $5.36, and the host got the rest at lock to book with.
-    # Maya's $10 came back after that, so the host owes it back.
+    # 5 x $86.36 charged, $10 back to Maya, Sidequest keeps 5 x $5.36. The host gets the rest.
     assert m["gross_cents"] == 5 * 8636 and m["refunded_cents"] == 1000
     assert m["booking_fees_cents"] == 5 * 536
-    assert m["paid_out_cents"] == 5 * 8636 - 5 * 536
-    assert m["host_due_cents"] == 5 * 8636 - 1000 - 5 * 536
-    assert m["escrow_cents"] == 0 and m["owed_back_cents"] == 1000
+    assert m["paid_out_cents"] == m["host_due_cents"] == 5 * 8636 - 1000 - 5 * 536
+    assert m["escrow_cents"] == 0 and m["owed_back_cents"] == 0
     log = client.get("/admin/audit", headers=kai).json()
     assert {"case_opened", "host_reply", "case_review", "case_resolved", "payout_released"} <= {a["action"] for a in log}
 
 
-def test_full_refund_gives_the_fee_back_and_the_host_owes_the_booking_money_back(client):
+def test_full_refund_gives_the_fee_back_and_pays_nothing_out(client):
     qid, hon, _ = locked_tour(client)
     d = client.post(f"/quests/{qid}/problem", json={"reason": "The van never came"}, headers=login(client, "dev")).json()
     kai = login(client, "kai")
@@ -120,9 +118,7 @@ def test_full_refund_gives_the_fee_back_and_the_host_owes_the_booking_money_back
         "decision": "refund_everyone", "refund_cents_each": 8636, "note": "The trip didn't happen.", "pay_now": True}).json()
     m = out["money"]
     assert m["refunded_cents"] == m["gross_cents"] and m["booking_fees_cents"] == 0
-    # The host already had the booking money from the lock, so all of it is owed back.
-    assert m["paid_out_cents"] > 0 and m["owed_back_cents"] == m["paid_out_cents"] and m["host_due_cents"] == 0
-    assert out["quest"]["status"] == "completed"
+    assert m["paid_out_cents"] == 0 and out["quest"]["status"] == "completed"
     # Sidequest still paid PayPal's fixed fee on each capture, so the trip lost money.
     assert m["net_revenue_cents"] < 0
 
@@ -181,8 +177,7 @@ def test_seeded_admin_data_and_audit_tools(client):
     assert seeded["RI"]["source"] == "paypal" and seeded["RI"]["quest"]["status"] == "completed"
     assert seeded["CK"]["status"] == "resolved"
     detail = client.get(f"/admin/cases/{seeded['JB']['id']}", headers=kai).json()
-    # The host was paid at lock, so the report pauses nothing but the close of the books.
-    assert detail["chat"] and detail["members"] and detail["money"]["paid_out_cents"] > 0
+    assert detail["chat"] and detail["members"] and detail["money"]["escrow_cents"] > 0
     ov = client.get("/admin/overview", headers=kai).json()
     assert ov["totals"]["booking_fees_cents"] > 0 and ov["open_cases"] >= 2
     mt = next(q for q in ov["quests"] if q["code"].startswith("MT"))
@@ -227,9 +222,7 @@ def test_split_a_credit_across_everyone_who_went(client):
     m = out["money"]
     # Runs after the fee-change test, so read the quest's own fees from the books.
     assert m["refunded_cents"] == 8000
-    # The host was paid at lock, before the credit, so the $80 passed on is owed back.
-    assert m["paid_out_cents"] == m["gross_cents"] - m["booking_fees_cents"] - m["host_fee_cents"]
-    assert m["owed_back_cents"] == 8000
+    assert m["paid_out_cents"] == m["gross_cents"] - 8000 - m["booking_fees_cents"] - m["host_fee_cents"]
 
 
 def test_paypal_order_itemizes_the_booking_fee():

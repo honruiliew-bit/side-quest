@@ -357,16 +357,24 @@ def lock(quest_id: str, user: User = Depends(require_user), db: Session = Depend
     return _detail(db, q, user)
 
 
+@router.post("/quests/{quest_id}/claim")
+def claim(quest_id: str, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    """The host paid for something and claims it back now. Instant, because the money was captured at lock."""
+    with locked(db, quest_id) as q:
+        _host_only(q, user)
+        engine.claim(db, q)
+    return _detail(db, q, user)
+
+
 @router.post("/quests/{quest_id}/complete")
 def complete(quest_id: str, user: User = Depends(require_user), db: Session = Depends(get_db)):
     with locked(db, quest_id) as q:
         _host_only(q, user)
         due = engine.payout_due_at(q)
         if utcnow() < due:
-            raise HTTPException(409, f"The books close on their own at {due.astimezone(ZoneInfo(q.tz)):%a %b %d, %I:%M %p}, "
-                                     f"{settings.payout_hold_hours} hours after the trip, unless someone reports a problem. "
-                                     f"You already have the booking money.")
-        engine.complete(db, q, reason=f"{user.name} closed the books after the trip.")
+            raise HTTPException(409, f"Your payout releases on its own at {due.astimezone(ZoneInfo(q.tz)):%a %b %d, %I:%M %p}, "
+                                     f"{settings.payout_hold_hours} hours after the trip, unless someone reports a problem.")
+        engine.complete(db, q, reason=f"{user.name} released the payout after the trip.")
     return _detail(db, q, user)
 
 
@@ -665,8 +673,7 @@ def demo_deadline(quest_id: str, user: User | None = Depends(optional_user), db:
 
 @router.post("/demo/quests/{quest_id}/payout")
 def demo_payout(quest_id: str, user: User | None = Depends(optional_user), db: Session = Depends(get_db)):
-    """The host was paid at lock. Closing the books (anything still owed, standby releases) waits 24 hours
-    after the trip. The demo skips the wait, never the checks."""
+    """The real payout waits 24 hours after the trip. The demo skips the wait, never the checks."""
     _demo_only()
     with locked(db, quest_id) as q:
         engine.complete(db, q, reason="Demo: skipped the wait after the trip. Nobody reported a problem.")

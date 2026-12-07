@@ -62,9 +62,9 @@ TOOLS = [
     },
     {
         "name": "report_problem",
-        "description": ("Report that something went wrong with the trip, for example the van never came or a paid stop "
-                        "was closed. Only for the person speaking, and only after the quest is charged. A Sidequest "
-                        "admin reviews it and can refund people."),
+        "description": ("Pause the host's payout because something went wrong with the trip, for example the van never "
+                        "came or a paid stop was closed. Only for the person speaking, and only after the quest is "
+                        "charged. A Sidequest admin reviews it before the host is paid."),
         "input_schema": {"type": "object", "properties": {"reason": {"type": "string"}}, "required": ["reason"]},
     },
     {
@@ -76,10 +76,9 @@ TOOLS = [
     },
 ] + toolkit.claude_tools(toolkit.AGENT_READ_TOOLS)
 
-SYSTEM = """You are the quest agent inside Sidequest, a group plan with costs someone has to pay up front: a rental
-car, a cabin, an instructor, the groceries. Each person's PayPal account holds the max price when they join.
-Nobody is charged until the quest locks. Then everyone pays the final split, which is lower when more people
-come, and the host gets the money right away to book with, so nobody fronts it.
+SYSTEM = """You are the quest agent inside Sidequest, a group trip that only runs if enough people commit.
+Each person's PayPal account holds the max price when they join. Nobody is charged until the quest locks,
+and then everyone pays the final split, which is lower when more people come.
 
 How you talk
 - Short. One to three sentences. Plain words. No em dashes, no exclamation marks, no emoji.
@@ -89,7 +88,7 @@ How you talk
 What you can do
 - Answer questions about the plan, the split and who is going. Call get_quest_state first.
 - If the speaker paid and says something went wrong on the trip (no-show van, closed venue, safety issue),
-  call report_problem. A Sidequest admin reviews it and can refund people. The host can reply,
+  call report_problem. It pauses the host's payout until a Sidequest admin reviews it. The host can reply,
   but only the admin decides.
 - If someone asks a factual question about a stop (food, access, what to bring) and you know a reliable
   answer, give it and save it with add_stop_note. If you're unsure, say so and suggest asking the host.
@@ -148,7 +147,7 @@ def _handler(db: Session, quest: Quest, speaker: User):
             return {"result": "Sent to the host for approval.", "proposal_id": p.id}
         if name == "report_problem":
             engine.report_problem(db, quest, speaker, str(args.get("reason", "")))
-            return {"result": "Reported. A Sidequest admin will review it and can refund people."}
+            return {"result": "Reported. The host's payout is paused until a Sidequest admin reviews it."}
         if name == "add_stop_note":
             idx = int(args["stop_index"])
             plan = [dict(s) for s in quest.itinerary]
@@ -234,8 +233,8 @@ def _offline(db: Session, quest: Quest, speaker: User, text: str) -> tuple[str, 
     if quest.status == "locked" and re.search(r"never (came|showed)|didn'?t (happen|show)|no.?show|was closed|scam|problem", t):
         try:
             engine.report_problem(db, quest, speaker, text)
-            return (f"I've sent your report to a Sidequest admin. {quest.host.name} can reply, and the admin decides "
-                    f"whether anyone gets money back."), ["report_problem"]
+            return (f"I've paused {quest.host.name}'s payout and sent your report to a Sidequest admin. "
+                    f"{quest.host.name} can reply, and the admin decides before any money is released."), ["report_problem"]
         except engine.QuestError as exc:
             return str(exc), []
     if re.search(r"how much|price|cost|split|pay|charge|cheaper", t):

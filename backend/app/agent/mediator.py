@@ -31,16 +31,15 @@ TOOL = {
     },
 }
 
-SYSTEM = """You help a Sidequest admin decide a report on a small group trip. Sidequest collects everyone's money
-and pays the host when the quest locks, so the host books with it. A refund now comes from Sidequest and the
-host owes it back. A member who paid reported a problem, or opened a PayPal dispute.
+SYSTEM = """You help a Sidequest admin decide a report on a small group trip. Sidequest held everyone's money
+and pays the host after the trip. A member who paid reported a problem, or opened a PayPal dispute.
 Be fair to both sides. Use only what the records show. Never invent facts. Keep every field short.
 
 Pick the smallest remedy that fixes the harm:
 - release: the trip ran as promised, or the problem was minor and nobody lost money.
 - split_refund: the problem hit everyone who went, or the host got money back for a cost everyone shared (a credit,
   a partial refund from a vendor). Give the TOTAL to split. Each person, the host included, gets an equal share; the
-  host's share simply stays with them.
+  host's share simply stays in their payout.
 - refund_reporter: only the reporter was harmed. Give the amount for them.
 - accept_claim: a PayPal dispute where the buyer is clearly right.
 - need_more_info: the host hasn't replied and the report is serious.
@@ -111,7 +110,7 @@ def _offline(c: Case) -> dict:
             "split_refund": f"The host says they got {fmt(refund)} back for a shared cost, so everyone who went gets an equal share.",
             "refund_reporter": "The reporter says the trip didn't happen for them.",
             "accept_claim": "The buyer's claim is serious and the host has already been paid.",
-        }.get(decision, "The trip ran as planned. No refund is needed."),
+        }.get(decision, "The trip ran. The payout goes ahead."),
         "source": "offline",
     }
 

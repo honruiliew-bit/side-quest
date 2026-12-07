@@ -96,11 +96,6 @@ def test_full_lifecycle(client):
     assert all(m["status"] == "charged" and m["charged_cents"] == 6729 for m in charged)
     assert all(m["charged_cents"] <= m["hold_cents"] for m in charged)
     assert d["money"]["charged_cents"] == 6729 * 7
-    # The host gets the group's money the moment it locks, so they book with it instead of fronting it.
-    booking = [e for e in d["ledger"] if e["kind"] == "payout"]
-    assert len(booking) == 1 and booking[0]["cents"] == 6729 * 7
-    assert any("to book with" in m["body"] for m in d["messages"])
-
     # Leo drops out after lock through the agent. It becomes a swap proposal for the host.
     r = client.post(f"/quests/{qid}/chat", json={"text": "Sorry everyone, I can't make it anymore"}, headers=leo).json()
     assert "leave_quest" in r["reply"]["tools"]
@@ -130,14 +125,13 @@ def test_full_lifecycle(client):
     dues = [x for x in client.get("/me/books", headers=hon).json()["dues"] if x["quest_id"] == qid]
     assert len(dues) == 7 and all(x["status"] == "Open" and x["can_remind"] for x in dues)
 
-    # The books close on their own after the dispute window, not before the trip.
+    # The host can't take the money before the trip. It releases on its own after the dispute window.
     early = client.post(f"/quests/{qid}/complete", headers=hon)
-    assert early.status_code == 409 and "on their own" in early.json()["detail"]
+    assert early.status_code == 409 and "on its own" in early.json()["detail"]
     d = client.post(f"/demo/quests/{qid}/payout", headers=hon).json()
     assert d["status"] == "completed" and d["stage"] == 4
-    payouts = [e for e in d["ledger"] if e["kind"] == "payout"]
-    # The swap refunded Leo and charged the standby the same amount, so nothing more was owed at the end.
-    assert len(payouts) == 1 and payouts[0]["cents"] == 6729 * 7
+    payout = [e for e in d["ledger"] if e["kind"] == "payout"][0]
+    assert payout["cents"] == 6729 * 7 - 6729 + 6729  # refund for Leo, charge for the standby swap
 
 
 def test_leave_before_lock_is_instant_and_promotes_standby(client):

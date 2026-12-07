@@ -139,7 +139,13 @@ export type QuestDetail = QuestCard & {
   paypal_mode: "mock" | "sandbox";
   host_stats: { hosted: number; completed: number; travelers: number };
   receipts: Receipt[];
-  payout: { due_at: string; paused_reason: string | null; blocker: string | null; hold_hours: number };
+  payout: {
+    due_at: string;
+    paused_reason: string | null;
+    blocker: string | null;
+    hold_hours: number;
+    claim: { cents: number; proven_cents: number; waiting: number } | null;
+  };
   cases: QuestCase[];
 };
 

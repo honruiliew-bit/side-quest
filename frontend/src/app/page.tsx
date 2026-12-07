@@ -50,11 +50,12 @@ export default function Home() {
         <div className="mx-auto flex max-w-page flex-col gap-10 px-4 pb-14 pt-10 sm:px-10">
           <div className="flex flex-wrap items-end justify-between gap-8">
             <div className="flex max-w-[640px] flex-col gap-5">
-              <h1 id="hero-h" className="display text-[52px] sm:text-[76px]">Book it with everyone&apos;s money.</h1>
+              <h1 id="hero-h" className="display text-[52px] sm:text-[76px]">Everyone pays in before you book.</h1>
               <p className="max-w-[52ch] text-[18px] leading-relaxed">
                 Someone always rents the car or books the cabin, then spends a week asking everyone to pay them back. On
-                Sidequest the group pays in first. Friends hold their spot with PayPal, the host gets the money the moment
-                the quest locks, and every extra person lowers everyone&apos;s share.
+                Sidequest the group pays in first. Friends hold their spot with PayPal, everyone is charged when the quest locks,
+                and once you&apos;ve booked you show the receipt and get paid back on the spot. Every extra person lowers
+                everyone&apos;s share.
               </p>
               <div className="flex flex-wrap gap-3">
                 <Link href="/new" className="btn btn-ink">Start a quest</Link>
@@ -65,7 +66,7 @@ export default function Home() {
                 )}
               </div>
               {config?.demo_mode && (
-                <p className="text-[14px]">Five clicks on your own private quest. You play every person, so you don't need friends to try it.</p>
+                <p className="text-[14px]">Six steps on your own private quest. You play every person, so you don't need friends to try it.</p>
               )}
             </div>
             <Board text="NOW BOARDING" size="lg" label="Now boarding" />
@@ -168,8 +169,8 @@ export default function Home() {
             {[
               { t: "Post what needs booking", d: "Describe the plan. The agent lists what has to be paid up front, like the car, the cabin or the groceries, and splits it honestly.", a: "Claude quest builder" },
               { t: "Friends hold their spot", d: "PayPal holds the most each person could pay. Nothing leaves their account, and more people means a smaller share.", a: "Orders v2, intent AUTHORIZE" },
-              { t: "Lock and book", d: "The host locks, everyone pays the final split, and the money goes straight to the host to book with. Nobody fronts it.", a: "Capture, Payouts" },
-              { t: "No chasing after", d: "Dropouts get refunds, extra costs get invoices from receipts, and Claude handles the admin.", a: "Refunds, Invoicing" },
+              { t: "Lock and book", d: "The host locks and everyone pays the final split. Sidequest holds it, so the host books knowing every share is covered.", a: "Capture authorization" },
+              { t: "Claim it back instantly", d: "Show the receipt and the host is paid back on the spot. Dropouts get refunds, extra costs become invoices, and Claude handles the admin.", a: "Payouts, Refunds, Invoicing" },
             ].map((s, i) => (
               <li key={s.t} className="panel flex flex-col gap-3 p-5">
                 <span className="grid h-9 w-9 place-items-center rounded-full bg-ink font-black text-signal" style={{ fontStretch: "62%" }}>{i + 1}</span>

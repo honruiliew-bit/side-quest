@@ -1,14 +1,13 @@
 """Reports and disputes. A Sidequest admin decides, never the host.
 
-A member who paid can report a problem after the quest is charged. That opens a case and keeps the
-quest's books open. The host already got the booking money at lock, so any refund comes from Sidequest
-and the host owes it back. A dispute filed with PayPal opens a case the same way, through the Disputes API or
+A member who paid can report a problem after the quest is charged. That opens a case and pauses the
+host's payout. A dispute filed with PayPal opens a case the same way, through the Disputes API or
 its webhook. The host can reply, the reporter can withdraw, and only an admin can resolve:
 
-  release          no refund, the books close as normal
+  release          the payout goes ahead
   refund_reporter  refund the person who reported, up to what they paid
   split_refund     split a total across everyone who went, e.g. money the host got back for a shared cost.
-                   The host's own share stays with them instead of being refunded to themselves.
+                   The host's own share stays in their payout instead of being refunded to themselves.
   refund_everyone  refund each person who paid the same amount
   accept_claim     PayPal disputes only: accept the claim on PayPal, which refunds the buyer
 
@@ -100,8 +99,8 @@ def report(db: Session, quest: Quest, user: User, reason: str) -> Case:
     db.add(c)
     db.flush()
     sync_pause(db, quest)
-    say(db, quest, f"{user.name} reported a problem: {reason.rstrip('.')}. Sidequest is reviewing it "
-                   f"and keeps the books open until it decides. {quest.host.name} can reply with their side.", meta={"event": "problem", "case": c.id})
+    say(db, quest, f"{user.name} reported a problem: {reason.rstrip('.')}. {quest.host.name}'s payout is paused while "
+                   f"Sidequest reviews it. {quest.host.name} can reply with their side.", meta={"event": "problem", "case": c.id})
     audit(db, user, "case_opened", c.id, f"{user.name} reported a problem on {quest.code}: {reason}",
           {"quest": quest.id})
     db.flush()
@@ -138,7 +137,7 @@ def withdraw(db: Session, c: Case, user: User) -> Case:
         raise QuestError("This report is already closed.")
     c.status, c.resolved_at, c.resolution_note = "withdrawn", utcnow(), "Withdrawn by the person who reported it."
     sync_pause(db, c.quest)
-    say(db, c.quest, f"{user.name} withdrew their report. The books close on schedule.",
+    say(db, c.quest, f"{user.name} withdrew their report. The payout is back on schedule.",
         meta={"event": "case_withdrawn", "case": c.id})
     audit(db, user, "case_withdrawn", c.id, f"{user.name} withdrew their report on {c.quest.code}")
     db.flush()
@@ -220,12 +219,12 @@ def resolve(db: Session, c: Case, admin: User, decision: str, refund_cents_each:
         outcome = (f"split {fmt(refund_total_cents)} across {len(refunded) + int(host_went)} people: "
                    f"{fmt(refund_cents_each)} each back to " + ", ".join(n for n, _ in refunded))
         if host_went:
-            outcome += f". {quest.host.name}'s own share stays with them"
+            outcome += f". {quest.host.name}'s own share stays in the payout"
     elif refunded:
         outcome = "refunded " + ", ".join(f"{n} {fmt(x)}" for n, x in refunded)
     else:
-        outcome = "closed it with no refund"
-    tail = " The books close on schedule." if quest.status == "locked" and not quest.payout_paused_reason and not pay_now else ""
+        outcome = "released the payout"
+    tail = " The payout is back on schedule." if quest.status == "locked" and not quest.payout_paused_reason and not pay_now else ""
     say(db, quest, f"Sidequest reviewed {_who(c)}'s report and {outcome}. {note.rstrip('.')}.{tail}",
         meta={"event": "case_resolved", "case": c.id})
     audit(db, admin, "case_resolved", c.id, f"{admin.name} resolved a report on {quest.code}: {outcome}. {note}",
@@ -233,7 +232,7 @@ def resolve(db: Session, c: Case, admin: User, decision: str, refund_cents_each:
     db.flush()
 
     if pay_now and quest.status == "locked" and not engine.payout_blocker(db, quest):
-        engine.complete(db, quest, reason=f"{admin.name} from Sidequest closed the books after reviewing the report.")
+        engine.complete(db, quest, reason=f"{admin.name} from Sidequest released the payout after reviewing the report.")
         audit(db, admin, "payout_released", quest.id, f"{admin.name} released {quest.code}'s payout early")
     db.flush()
     return c
@@ -344,8 +343,8 @@ def from_paypal_dispute(db: Session, d: dict, provider: str = "paypal") -> Case 
     db.add(c)
     db.flush()
     sync_pause(db, quest)
-    paid = (f" {quest.host.name} already booked with the group's money, so if the claim is accepted Sidequest "
-            f"refunds it and {quest.host.name} owes it back.")
+    paid = " The host was already paid, so Sidequest covers it if the claim is accepted." if quest.status == "completed" else \
+        f" {quest.host.name}'s payout is paused while Sidequest reviews it."
     say(db, quest, f"{m.user.name} opened a PayPal dispute for {fmt(c.disputed_cents)}.{paid}",
         meta={"event": "paypal_dispute", "case": c.id})
     audit(db, None, "dispute_opened", c.id, f"PayPal dispute {did} on {quest.code} from {m.user.name}: {reason}",

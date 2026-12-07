@@ -1,6 +1,6 @@
 # Sidequest
 
-**Book it with everyone's money.** Sidequest is for group plans with a cost someone has to pay up front: a rental car or van, an Airbnb, an instructor, the groceries for a shared dinner. Plans where everyone just pays for themselves (a bakery crawl, a free hike) don't need it, and the quest builder says so.
+**Everyone pays in before you book.** Sidequest is for group plans with a cost someone has to pay up front: a rental car or van, an Airbnb, an instructor, the groceries for a shared dinner. Plans where everyone just pays for themselves (a bakery crawl, a free hike) don't need it, and the quest builder says so.
 
 [![CI](https://github.com/honruiliew-bit/side-quest/actions/workflows/ci.yml/badge.svg)](https://github.com/honruiliew-bit/side-quest/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-1a2130.svg)](LICENSE)
@@ -9,13 +9,13 @@
 Group plans die in the group chat. Four people say "maybe", one person books the van, and that person ends up fronting the money and chasing everyone for it.
 <!-- After the real-user test, add one line here: how many people held spots and how many went. -->
 
-Sidequest makes the group pay in before the host books, with a payment primitive PayPal already has: **authorize now, capture later, pay the host at lock.**
+Sidequest makes the group pay in before the host books, with a payment primitive PayPal already has: **authorize now, capture later.** The host is then paid back the moment they show a receipt.
 
 1. **Hold your spot.** You approve a PayPal hold for the most you could pay. Nothing is charged.
 2. **It runs or it doesn't.** When enough people commit, the host locks and everyone pays the real split, which drops with every extra person. If not enough people commit, every hold is released.
-3. **The host books with the group's money.** The moment the quest locks, the money goes to the host through PayPal Payouts, so they never front the van or the cabin.
-4. **Claude does the admin.** It swaps dropouts with people on standby and reads receipts to settle up with refunds or PayPal invoices. Paid invoices go straight to the host. Claude only proposes money moves. The host approves each one.
-5. **Sidequest staff settle disputes.** A member's report or a PayPal dispute keeps the books open until an admin decides. Claude reads the case and suggests a remedy; the admin approves it. A refund after the host was paid comes from Sidequest and shows as owed back by the host.
+3. **Book, then claim it back instantly.** Sidequest holds the money. Once the host pays for the van or the cabin, they add the receipt, Claude checks it, and the host claims it back straight away through PayPal Payouts, up to what the group paid in for that cost. Everything else waits until 24 hours after the trip.
+4. **Claude does the admin.** It swaps dropouts with people on standby and reads receipts to settle up with refunds or PayPal invoices. Claude only proposes money moves. The host approves each one.
+5. **Sidequest staff settle disputes.** A member's report or a PayPal dispute pauses claims and the payout until an admin decides. Claude reads the case and suggests a remedy; the admin approves it.
 
 **[Try the live demo](https://sidequest-web-q5pq.onrender.com)** and click **Take the 2-minute tour**. Built for the [PayPal AI Hackathon](https://paypalaihackathon.devpost.com).
 
@@ -39,15 +39,16 @@ Sidequest makes the group pay in before the host books, with a payment primitive
 
 ## Try it in two minutes
 
-Open the [live demo](https://sidequest-web-q5pq.onrender.com) and click **Take the 2-minute tour**. You get a private copy of a quest, and a bar at the bottom walks you through five steps. Each step switches to the right person for you, so you can play every side alone.
+Open the [live demo](https://sidequest-web-q5pq.onrender.com) and click **Take the 2-minute tour**. You get a private copy of a quest, and a bar at the bottom walks you through six steps. Each step switches to the right person for you, so you can play every side alone.
 
 | Step | You play | What happens on PayPal |
 |---|---|---|
 | 1. Hold your spot | Leo | Approve an $86.36 hold with PayPal's own button. Seat 5 fills and the quest runs. |
-| 2. It's on: lock and charge | Hon, the host | More people join, the share drops to $71.83, every hold is captured at that split, and the money goes to Hon right away through PayPal Payouts to rent the van. |
-| 3. Someone drops out | Dev, Hon, then the standby | Dev tells the group chat he's sick. Claude asks the host, who approves the swap. The person on standby confirms they'll pay before anyone is charged or refunded. |
-| 4. Settle up from a receipt | Hon | Claude reads the gas receipt. Each person gets a PayPal invoice for their share, with the receipt linked. |
-| 5. Close the books | anyone | Paid invoices are passed on to the host and standby holds are released. In real use it waits 24 hours after the trip. |
+| 2. It's on: lock and charge | Hon, the host | More people join, the share drops to $71.83, and every hold is captured at that split. Sidequest holds the money. |
+| 3. Book the van, claim it back | Hon | Claude checks the van rental receipt and Hon is paid back $180 through PayPal Payouts straight away. |
+| 4. Someone drops out | Dev, Hon, then the standby | Dev tells the group chat he's sick. Claude asks the host, who approves the swap. The person on standby confirms they'll pay before anyone is charged or refunded. |
+| 5. Settle up from a receipt | Hon | Claude reads the gas receipt. Each person gets a PayPal invoice for their share, with the receipt linked. |
+| 6. The rest goes to the host | anyone | A PayPal payout of whatever wasn't claimed. In real use it waits 24 hours after the trip. |
 
 The last screen offers **See how disputes are handled**, which switches you to Kai, the demo admin, on an open report.
 
@@ -74,7 +75,7 @@ Then try:
 | Void authorization | Leaving before lock, quests that don't reach their minimum, unused standby holds |
 | Reauthorize | Holds older than the 3-day honor period are reauthorized before capture |
 | Refund capture | Dropout swaps after lock, and refunds when costs come in under |
-| Payouts v1 | Paying the host the moment the quest locks, so they book with the group's money, then passing on paid invoices |
+| Payouts v1 | Paying the host back the moment they show a checked receipt, and the rest 24 hours after the trip unless a member reports a problem |
 | Invoicing, through the **PayPal Agent Toolkit** | Billing each person when costs come in over, receipts linked on the invoice |
 | Invoice reminders | Friendly nudges from the host desk, sent by PayPal with the pay button |
 | Webhooks with signature verification | Confirming holds, captures, voids, refunds, payouts and paid invoices, and opening cases from disputes |
@@ -149,17 +150,19 @@ sequenceDiagram
   Note over S: Minimum reached, the quest is on
   H->>S: Lock (or the deadline passes)
   S->>P: Capture each hold at the final split
-  S->>P: Payout to the host right away, to book with
+  Note over H: Books the van, adds the receipt
+  H->>S: Claim it back
+  S->>P: Payout for what the receipt proves, right away
   Note over S: Someone drops out after lock
   S-->>H: Claude proposes a swap
   H->>S: Approve
   S->>P: Capture the standby hold, refund the dropout
   Note over S: After the trip
   S->>P: Invoices from receipts (Agent Toolkit, Render Workflow)
-  S->>P: Pass paid invoices on to the host, close the books after 24 hours
+  S->>P: Payout of the rest after 24 hours
 ```
 
-**The host never fronts the money.** Members' money is captured when the quest locks, so nobody can skip paying, and it goes to the host straight away so they can book. Quests are for friend groups, so the trade-off is deliberate: a member who paid can still report a problem, a Sidequest admin decides it, and any refund after the host was paid is tracked as owed back by the host.
+**The host is paid by escrow, not by trust.** Members' money is captured when the quest locks, so nobody can skip paying and the host books knowing every share is covered. The host only gets money early against a checked receipt, capped at what the group paid in for that cost. The rest releases on its own 24 hours after the trip, and any member who paid can report a problem to pause it. A Sidequest admin decides the report, not the host.
 
 ---
 

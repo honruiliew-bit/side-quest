@@ -105,7 +105,7 @@ export default function NewQuest() {
                 {drafting ? "Drafting" : "Draft it"}
               </button>
               <span className="text-[14px] text-muted">
-                The agent works out what you have to book, splits it honestly, and everyone pays in before you book. You can change everything before publishing.
+                The agent works out what you have to book and splits it honestly. Everyone pays in before you book. You can change everything before publishing.
               </span>
             </div>
           </form>
@@ -179,7 +179,7 @@ function Editor({ draft, setDraft, onPublish, publishing, hostName }: {
         <fieldset className="flex flex-col gap-3">
           <legend className="h3 mb-2">Costs collected up front</legend>
           <p className="-mt-1 text-[14px] text-muted">
-            &quot;Split by group&quot; is what you book or buy before the day. Everyone pays in first, so you never front it.
+            &quot;Split by group&quot; is what you book or buy before the day. Everyone pays in before you book, then you claim it back with the receipt.
           </p>
           {draft.cost_lines.map((l, i) => (
             <div key={i} className="grid grid-cols-[1fr_120px_150px_44px] items-center gap-2">
@@ -234,7 +234,7 @@ function Editor({ draft, setDraft, onPublish, publishing, hostName }: {
             {config?.fees && (config.fees.booking_bps > 0 || config.fees.booking_fixed_cents > 0) && (
               <p className="mt-1 text-[13px] text-muted">
                 Includes Sidequest&apos;s booking fee ({config.fees.booking_bps / 100}%{config.fees.booking_fixed_cents ? ` + ${money(config.fees.booking_fixed_cents)}` : ""} per person).
-                {config.fees.host_bps ? ` Sidequest keeps ${config.fees.host_bps / 100}% of what you collect.` : " You get the full cost to book with."}
+                {config.fees.host_bps ? ` Sidequest keeps ${config.fees.host_bps / 100}% of your payout.` : " You get the costs back in full."}
               </p>
             )}
           </div>
@@ -247,7 +247,7 @@ function Editor({ draft, setDraft, onPublish, publishing, hostName }: {
             {publishing ? "Publishing" : "Publish quest"}
           </button>
           {upfront && upfrontCents > 0 && (
-            <p className="text-[13px] text-muted">You book {money(upfrontCents)} with everyone&apos;s money, the day the quest locks.</p>
+            <p className="text-[13px] text-muted">Everyone pays in {money(upfrontCents)} before you book it. Show the receipt and you&apos;re paid back straight away.</p>
           )}
           {!valid && (
             <p className="text-[13px] text-stamp">
