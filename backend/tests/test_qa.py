@@ -108,7 +108,7 @@ def test_session_survives_demo_reset(client):
 
 def test_deadline_must_fit_in_paypal_hold_window(client):
     hon = login(client, "hon")
-    draft = client.post("/quests/draft", json={"prompt": "bakery crawl"}, headers=hon).json()
+    draft = client.post("/quests/draft", json={"prompt": "cabin weekend upstate"}, headers=hon).json()
     draft["date"] = "2027-03-01"
     r = client.post("/quests", json=draft, headers=hon)
     assert r.status_code == 422 and "29 days" in r.json()["detail"]

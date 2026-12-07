@@ -1,7 +1,7 @@
 import { money } from "@/lib/format";
 import type { QuestDetail } from "@/lib/types";
 
-/** The PayPal lifecycle drawn as a rail line: hold, it's on, charged, host paid. */
+/** The PayPal lifecycle drawn as a rail line: hold, it's on, charged and sent to the host to book, books closed. */
 export function MoneyRoute({ q }: { q: QuestDetail }) {
   const cancelled = q.status === "cancelled";
   const stage = cancelled ? 1 : q.stage;
@@ -22,20 +22,20 @@ export function MoneyRoute({ q }: { q: QuestDetail }) {
       api: "Live split",
     },
     {
-      title: "Everyone charged",
+      title: "Charged, host books",
       detail: stage >= 3
-        ? `${money(q.money.charged_cents - q.money.refunded_cents)} kept at ${money(q.share_cents)} each${q.money.refunded_cents ? `, ${money(q.money.refunded_cents)} refunded` : ""}`
-        : "The final split, never more than you approved",
-      api: "Capture authorization",
+        ? `${money(q.share_cents)} each${q.money.refunded_cents ? `, ${money(q.money.refunded_cents)} refunded` : ""}. ${paidOut ? `${money(paidOut)} sent to ${q.host.name} to book with` : `Sending to ${q.host.name}`}`
+        : `The final split, sent straight to ${q.host.name} to book with`,
+      api: "Capture authorization, Payouts v1",
     },
     {
-      title: "Host paid",
+      title: "Books closed",
       detail: stage >= 4
-        ? `${money(paidOut)} paid to ${q.host.name}`
+        ? "Trip done, nothing left to chase"
         : q.payout?.paused_reason
-          ? "Paused: Sidequest is reviewing a report"
-          : `${q.payout?.hold_hours ?? 24} hours after the trip, unless someone reports a problem`,
-      api: "Payouts v1",
+          ? "On hold: Sidequest is reviewing a report"
+          : "Extra costs settle by invoice after the trip",
+      api: "Refunds, Invoicing",
     },
   ];
   const fill = cancelled ? 0 : [0, 0, 33.3, 66.6, 100][stage] ?? 0;
@@ -47,10 +47,8 @@ export function MoneyRoute({ q }: { q: QuestDetail }) {
         <span className="tab text-[16px] font-semibold text-money">
           {cancelled
             ? "Nothing charged"
-            : stage >= 4
-              ? `${money(paidOut)} paid to the host`
-              : stage === 3
-                ? `${money(q.money.charged_cents - q.money.refunded_cents)} charged`
+            : stage >= 3
+              ? `${money(paidOut)} with the host to book`
                 : `${money(q.money.held_cents)} held, $0.00 charged`}
         </span>
       </div>

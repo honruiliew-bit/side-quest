@@ -200,5 +200,7 @@ export type Draft = {
   join_by_hours_before: number;
   itinerary: Stop[];
   cost_lines: CostLine[];
+  nights?: number;
+  fit?: { ok: boolean; note: string | null };
   source?: "claude" | "offline";
 };

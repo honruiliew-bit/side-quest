@@ -7,7 +7,7 @@ import { SessionProvider } from "@/lib/session";
 
 export const metadata: Metadata = {
   title: "Sidequest",
-  description: "Nobody pays unless the quest runs. Hold your spot with PayPal; you are only charged the real split once enough people commit.",
+  description: "Group plans with costs up front. Friends hold their spot with PayPal, the host gets the money when the quest locks, and nobody fronts or chases.",
 };
 
 export const viewport: Viewport = { themeColor: "#1a2130", width: "device-width", initialScale: 1 };
@@ -21,7 +21,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <div id="main">{children}</div>
           <footer className="mt-16 border-t-2 border-ink">
             <div className="mx-auto flex max-w-page flex-col gap-4 px-4 py-8 text-[14px] text-muted sm:px-10">
-              <p className="text-[16px] font-semibold text-ink">Nobody pays unless the quest runs.</p>
+              <p className="text-[16px] font-semibold text-ink">The group pays in. The host books. Nobody chases.</p>
               <nav aria-label="More" className="flex flex-wrap gap-x-6 gap-y-2">
                 <Link href="/agents" className="text-ink underline">For AI agents (MCP)</Link>
                 <a href="https://github.com/honruiliew-bit/side-quest" className="text-ink underline">Source on GitHub</a>

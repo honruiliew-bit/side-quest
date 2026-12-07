@@ -254,6 +254,7 @@ class QuestIn(BaseModel):
     date: str
     start_time: str
     end_time: str = "18:00"
+    nights: int = Field(default=0, ge=0, le=6)  # an overnight trip ends this many days after it starts
     min_people: int = Field(ge=2, le=30)
     max_people: int = Field(ge=2, le=40)
     join_by_hours_before: int = Field(default=36, ge=1, le=336)
@@ -266,10 +267,13 @@ class QuestIn(BaseModel):
 def create_quest(body: QuestIn, user: User = Depends(require_user), db: Session = Depends(get_db)):
     if body.max_people < body.min_people:
         raise HTTPException(422, "The most people can't be lower than the minimum.")
+    fit = builder.upfront_fit([c.model_dump() for c in body.cost_lines])
+    if not fit["ok"]:
+        raise HTTPException(422, fit["note"])
     try:
         tz = ZoneInfo(body.tz)
         starts = datetime.fromisoformat(f"{body.date}T{body.start_time}").replace(tzinfo=tz)
-        ends = datetime.fromisoformat(f"{body.date}T{body.end_time}").replace(tzinfo=tz)
+        ends = datetime.fromisoformat(f"{body.date}T{body.end_time}").replace(tzinfo=tz) + timedelta(days=body.nights)
     except ValueError:
         raise HTTPException(422, "Use a date like 2026-10-17 and times like 08:10.")
     join_by = starts - timedelta(hours=body.join_by_hours_before)
@@ -359,9 +363,10 @@ def complete(quest_id: str, user: User = Depends(require_user), db: Session = De
         _host_only(q, user)
         due = engine.payout_due_at(q)
         if utcnow() < due:
-            raise HTTPException(409, f"Your payout releases on its own at {due.astimezone(ZoneInfo(q.tz)):%a %b %d, %I:%M %p}, "
-                                     f"{settings.payout_hold_hours} hours after the trip, unless someone reports a problem.")
-        engine.complete(db, q, reason=f"{user.name} released the payout after the trip.")
+            raise HTTPException(409, f"The books close on their own at {due.astimezone(ZoneInfo(q.tz)):%a %b %d, %I:%M %p}, "
+                                     f"{settings.payout_hold_hours} hours after the trip, unless someone reports a problem. "
+                                     f"You already have the booking money.")
+        engine.complete(db, q, reason=f"{user.name} closed the books after the trip.")
     return _detail(db, q, user)
 
 
@@ -660,7 +665,8 @@ def demo_deadline(quest_id: str, user: User | None = Depends(optional_user), db:
 
 @router.post("/demo/quests/{quest_id}/payout")
 def demo_payout(quest_id: str, user: User | None = Depends(optional_user), db: Session = Depends(get_db)):
-    """The real payout waits 24 hours after the trip. The demo skips the wait, never the checks."""
+    """The host was paid at lock. Closing the books (anything still owed, standby releases) waits 24 hours
+    after the trip. The demo skips the wait, never the checks."""
     _demo_only()
     with locked(db, quest_id) as q:
         engine.complete(db, q, reason="Demo: skipped the wait after the trip. Nobody reported a problem.")

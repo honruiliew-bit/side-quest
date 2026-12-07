@@ -81,7 +81,7 @@ export function TourPanel({ q, onChange }: { q: QuestDetail; onChange: (q: Quest
     },
     {
       id: "lock", who: "hon", title: "It's on: lock and charge",
-      body: "More people join, so everyone's share drops. The host locks the quest and PayPal charges each person the final split, never more than they approved.",
+      body: "More people join, so everyone's share drops. The host locks, PayPal charges each person the final split, and the money goes straight to the host to rent the van. Nobody fronts it.",
       done: q.stage >= 3, action: "Fill the van and lock", target: "money-h",
       run: async () => {
         if (!filled) await post(`/demo/quests/${q.id}/crowd`, { count: room + 1 });
@@ -135,9 +135,9 @@ export function TourPanel({ q, onChange }: { q: QuestDetail; onChange: (q: Quest
       },
     },
     {
-      id: "payout", who: "any", title: "The host gets paid",
-      body: `Normally this happens ${q.payout?.hold_hours ?? 24} hours after the trip, unless someone reports a problem. The demo skips the wait, not the checks.`,
-      done: q.status === "completed", action: "Pay the host now", target: "money-h",
+      id: "payout", who: "any", title: "Close the books",
+      body: `The host already had the van money from the lock. Closing the books passes on paid invoices and releases standby holds. Normally this waits ${q.payout?.hold_hours ?? 24} hours after the trip, unless someone reports a problem. The demo skips the wait, not the checks.`,
+      done: q.status === "completed", action: "Close the books now", target: "money-h",
       run: async () => {
         await post(`/demo/quests/${q.id}/payout`);
       },
@@ -233,7 +233,7 @@ export function TourPanel({ q, onChange }: { q: QuestDetail; onChange: (q: Quest
           ) : (
             <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center">
               <p className="flex-1 text-[14px] leading-snug">
-                <strong>That's the whole thing.</strong> A hold, a charge at the real split, a refund for a dropout, invoices from a receipt and a payout.
+                <strong>That's the whole thing.</strong> The group paid in before the host booked, a dropout got refunded, and extra costs became invoices. Nobody fronted or chased anything.
                 <span className="block text-muted">When something goes wrong, Sidequest staff decide, not the host. See how a report is handled.</span>
               </p>
               <div className="flex shrink-0 flex-wrap gap-2">

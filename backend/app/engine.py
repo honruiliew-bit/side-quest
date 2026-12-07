@@ -4,8 +4,10 @@ Lifecycle
   open       collecting holds. Each join is a PayPal authorization at the max price.
   on         the minimum is reached. Still open to more people, the share keeps dropping.
   locked     at the deadline (or when the host locks early) every seat is captured at the
-             final split. Standby holds stay in place until the trip starts, for swaps.
-  completed  after the trip the host is paid through PayPal Payouts.
+             final split and the host is paid right away through PayPal Payouts, so they book
+             the van, the cabin or the groceries with everyone's money instead of their own.
+             Standby holds stay in place until the trip starts, for swaps.
+  completed  after the trip anything still owed (extra costs paid by invoice) goes to the host.
   cancelled  the minimum was never reached. Every hold is voided, nobody pays.
 
 Rules the agent cannot bend
@@ -13,7 +15,8 @@ Rules the agent cannot bend
   A refund is never above what was captured.
   Money only moves after the host approves a proposal, except for a person
   releasing their own uncaptured hold.
-  A report from a member pauses the payout until a Sidequest admin decides (cases.py).
+  A report from a member pauses whatever is still owed to the host until a Sidequest admin
+  decides (cases.py). Money refunded after the host was paid is tracked as owed back.
 """
 
 from __future__ import annotations
@@ -399,7 +402,25 @@ def lock(db: Session, quest: Quest, reason: str = "The host locked the quest.") 
         say(db, quest, f"PayPal declined the charge for {names}. The host has been asked what to do.",
             meta={"event": "declined"})
     db.flush()
-    return {"share_cents": share, "charged": len(charged), "failed": len(failed)}
+    booking = pay_booking_money(db, quest) if charged else None
+    return {"share_cents": share, "charged": len(charged), "failed": len(failed),
+            "booking_cents": booking["payout_cents"] if booking else 0}
+
+
+def pay_booking_money(db: Session, quest: Quest) -> dict | None:
+    """Send the host the group's money as soon as the quest locks. The whole point is that the host
+    books with everyone's money and never fronts it. If PayPal fails, the quest stays locked and the
+    money goes out with the next payout instead."""
+    try:
+        result = pay_host_balance(db, quest, f"Booking money for {quest.code} {quest.title}")
+    except QuestError as exc:
+        say(db, quest, f"The booking money couldn't be sent to {quest.host.name} yet: {exc}. "
+                       f"It goes out with the next payout.", meta={"event": "booking_failed"})
+        return None
+    if result:
+        say(db, quest, f"{fmt(result['payout_cents'])} went to {quest.host.name} through PayPal Payouts to book with. "
+                       f"Nobody fronted anything.", meta={"event": "booking_paid"})
+    return result
 
 
 def trip_ends_at(quest: Quest) -> datetime:
@@ -431,7 +452,8 @@ def report_problem(db: Session, quest: Quest, user: User, reason: str):
 
 
 def complete(db: Session, quest: Quest, reason: str = "The trip is over and nobody reported a problem.") -> dict:
-    """After the dispute window: release standby holds and pay the host through PayPal Payouts."""
+    """After the dispute window: release standby holds and send the host anything still owed. The
+    booking money already went out when the quest locked."""
     blocker = payout_blocker(db, quest)
     if blocker:
         raise QuestError(blocker, 409)
@@ -442,10 +464,11 @@ def complete(db: Session, quest: Quest, reason: str = "The trip is over and nobo
     quest.status = "completed"
     quest.completed_at = utcnow()
     if result:
-        say(db, quest, f"{reason} {fmt(result['payout_cents'])} paid out to {quest.host.name} through PayPal Payouts.",
+        say(db, quest, f"{reason} {fmt(result['payout_cents'])} more paid out to {quest.host.name} through PayPal Payouts.",
             meta={"event": "completed"})
     else:
-        say(db, quest, f"{reason} Nothing was left to pay out after refunds.", meta={"event": "completed"})
+        say(db, quest, f"{reason} {quest.host.name} already had the booking money, so the books are closed.",
+            meta={"event": "completed"})
     db.flush()
     return result or {"payout_cents": 0, "batch_id": None}
 

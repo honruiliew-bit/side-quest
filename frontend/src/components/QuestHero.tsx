@@ -139,7 +139,7 @@ function Fare({ q, onChange }: { q: QuestDetail; onChange: (q: QuestDetail) => v
       ? "Lock when you're ready, or by the join deadline. Each hold is charged at the split for everyone who's in."
       : `It's running. When ${q.host.name} locks it, PayPal charges the final split, never more than ${money(q.hold_cents)}.`;
   }
-  if (q.status === "locked") nextStep = "Everyone was charged once, at the final split. The host is paid after the trip.";
+  if (q.status === "locked") nextStep = `Everyone was charged once, at the final split, and ${isHost ? "you" : q.host.name} got the money right away to book with.`;
   if (q.status === "completed" || q.status === "cancelled") nextStep = "";
 
   const joinable = (q.status === "open" || q.status === "on") && new Date(q.join_by).getTime() > Date.now();
@@ -318,7 +318,7 @@ function PayoutStatus({ q, onChange }: { q: QuestDetail; onChange: (q: QuestDeta
     <div className="flex flex-col gap-2 rounded border-2 border-ink bg-white p-3 text-[14px]">
       {open.length > 0 ? (
         <>
-          <div className="font-bold text-stamp">Payout paused for review</div>
+          <div className="font-bold text-stamp">Report under review</div>
           {open.map((c) => (
             <div key={c.id} className="flex flex-col gap-2">
               <p><strong>{c.source === "paypal" ? `PayPal dispute from ${c.reporter?.name ?? "a member"}` : c.reporter?.name}:</strong> {c.reason}</p>
@@ -326,30 +326,33 @@ function PayoutStatus({ q, onChange }: { q: QuestDetail; onChange: (q: QuestDeta
               <CaseThread c={c} q={q} onChange={onChange} />
               {c.mine && (
                 <button className="self-start text-[13px] font-semibold underline" disabled={busy}
-                  onClick={() => post(`/cases/${c.id}/withdraw`, {}, "Report withdrawn. The payout is back on schedule.")}>
+                  onClick={() => post(`/cases/${c.id}/withdraw`, {}, "Report withdrawn.")}>
                   Withdraw my report
                 </button>
               )}
             </div>
           ))}
           <p className="text-[13px] text-muted">
-            A Sidequest admin reads both sides, the chat and the receipts, then releases the payout or refunds people through PayPal.
+            A Sidequest admin reads both sides, the chat and the receipts, then closes the report or refunds people through PayPal.
             {isHost ? " Hosts can reply but can't close a report." : ""}
           </p>
           {q.viewer.is_admin && <a href="/admin#cases" className="btn btn-ink btn-sm self-start">Decide in Admin</a>}
         </>
       ) : (
         <>
-          <div className="font-bold">{isHost ? "Your payout" : `${q.host.name}'s payout`}</div>
+          <div className="font-bold">{isHost ? "Your booking money" : `${q.host.name}'s booking money`}</div>
           <p>
+            {q.money.paid_out_cents > 0
+              ? `${money(q.money.paid_out_cents)} went to ${isHost ? "you" : q.host.name} when the quest locked, to book with. `
+              : "The booking money goes out as soon as PayPal confirms the payout. "}
             {isDue
-              ? q.payout.blocker ?? "Ready to release."
-              : `Releases on its own ${when}, ${q.payout.hold_hours} hours after the trip, unless someone reports a problem.`}
+              ? q.payout.blocker ?? "The trip is over, so the books can close."
+              : `The books close on their own ${when}, ${q.payout.hold_hours} hours after the trip, unless someone reports a problem.`}
           </p>
           {isHost && isDue && !q.payout.blocker && (
             <button className="btn btn-money btn-sm" disabled={busy}
-              onClick={() => post(`/quests/${q.id}/complete`, {}, "Payout sent through PayPal Payouts.")}>
-              Release my payout
+              onClick={() => post(`/quests/${q.id}/complete`, {}, "Books closed.")}>
+              Close the books
             </button>
           )}
         </>
@@ -364,7 +367,7 @@ function PayoutStatus({ q, onChange }: { q: QuestDetail; onChange: (q: QuestDeta
           <label htmlFor="problem" className="text-[13px] font-semibold">What happened?</label>
           <textarea id="problem" className="field" rows={2} value={reason} onChange={(e) => setReason(e.target.value)}
             placeholder="The van never showed up" minLength={3} required />
-          <p className="text-[12px] text-muted">This pauses the host&apos;s payout. A Sidequest admin decides, not the host.</p>
+          <p className="text-[12px] text-muted">A Sidequest admin decides, not the host, and can refund people.</p>
           <div className="flex gap-2">
             <button className="btn btn-ink btn-sm" disabled={busy} type="submit">Send to Sidequest</button>
             <button className="btn btn-ghost btn-sm" type="button" onClick={() => setReporting(false)}>Cancel</button>

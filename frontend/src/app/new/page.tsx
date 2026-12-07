@@ -11,10 +11,15 @@ import type { CostLine, Draft, Stop } from "@/lib/types";
 
 const EXAMPLES = [
   "Apple picking upstate for 6 people this Saturday",
-  "Bakery crawl in Brooklyn on Sunday morning",
+  "Cabin weekend in the Catskills for 8 of us",
   "Surf lesson at Rockaway next weekend",
-  "Sunrise hike, train from Grand Central",
+  "Hotpot night at my place, I'll do the grocery run",
 ];
+
+/** Same rule as the server: Sidequest is for plans where something has to be paid before the day. */
+const UPFRONT_MIN_CENTS = 5000;
+const NOT_UPFRONT =
+  "Nothing on this plan has to be paid before the day, so everyone can pay for themselves and you don't need Sidequest for it. Add what you'd have to book or buy up front, like a car, a place to stay, an instructor or the groceries.";
 
 type Fees = { booking_bps: number; booking_fixed_cents: number; host_bps: number };
 
@@ -82,7 +87,7 @@ export default function NewQuest() {
             <textarea
               id="prompt"
               className="field min-h-[96px] text-[18px]"
-              placeholder="Cheap day trip upstate for 6 of us, this Saturday, back by dinner"
+              placeholder="Road trip upstate for 6 of us this Saturday. I'll rent the car if everyone pays in first"
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               maxLength={600}
@@ -100,7 +105,7 @@ export default function NewQuest() {
                 {drafting ? "Drafting" : "Draft it"}
               </button>
               <span className="text-[14px] text-muted">
-                The agent picks the date, the stops and an honest cost split. You can change everything before publishing.
+                The agent works out what you have to book, splits it honestly, and everyone pays in before you book. You can change everything before publishing.
               </span>
             </div>
           </form>
@@ -129,7 +134,9 @@ function Editor({ draft, setDraft, onPublish, publishing, hostName }: {
     for (let n = draft.min_people; n <= Math.max(draft.min_people, draft.max_people); n++) out.push({ n, cents: priceAt(draft.cost_lines, n, config?.fees) });
     return out;
   }, [draft.cost_lines, draft.min_people, draft.max_people, config?.fees]);
-  const valid = draft.title.trim().length >= 3 && draft.cost_lines.length > 0 && draft.max_people >= draft.min_people && draft.min_people >= 2;
+  const upfrontCents = draft.cost_lines.filter((l) => l.split === "shared").reduce((a, l) => a + l.cents, 0);
+  const upfront = upfrontCents >= UPFRONT_MIN_CENTS;
+  const valid = draft.title.trim().length >= 3 && draft.cost_lines.length > 0 && draft.max_people >= draft.min_people && draft.min_people >= 2 && upfront;
 
   return (
     <main id="draft" className="mx-auto flex max-w-page scroll-mt-4 flex-wrap items-start gap-10 px-4 pb-24 pt-12 sm:px-10">
@@ -162,8 +169,18 @@ function Editor({ draft, setDraft, onPublish, publishing, hostName }: {
           <Field label="Join deadline, hours before leaving"><input className="field" type="number" min={1} max={336} value={draft.join_by_hours_before} onChange={(e) => set("join_by_hours_before", +e.target.value)} /></Field>
         </fieldset>
 
+        {!upfront && (
+          <div role="status" className="rounded border-2 border-stamp p-4 text-[15px]">
+            <div className="font-bold text-stamp">You don&apos;t need Sidequest for this one</div>
+            <p className="mt-1">{NOT_UPFRONT}</p>
+          </div>
+        )}
+
         <fieldset className="flex flex-col gap-3">
           <legend className="h3 mb-2">Costs collected up front</legend>
+          <p className="-mt-1 text-[14px] text-muted">
+            &quot;Split by group&quot; is what you book or buy before the day. Everyone pays in first, so you never front it.
+          </p>
           {draft.cost_lines.map((l, i) => (
             <div key={i} className="grid grid-cols-[1fr_120px_150px_44px] items-center gap-2">
               <label className="sr-only" htmlFor={`cl-${i}`}>Cost name</label>
@@ -217,7 +234,7 @@ function Editor({ draft, setDraft, onPublish, publishing, hostName }: {
             {config?.fees && (config.fees.booking_bps > 0 || config.fees.booking_fixed_cents > 0) && (
               <p className="mt-1 text-[13px] text-muted">
                 Includes Sidequest&apos;s booking fee ({config.fees.booking_bps / 100}%{config.fees.booking_fixed_cents ? ` + ${money(config.fees.booking_fixed_cents)}` : ""} per person).
-                {config.fees.host_bps ? ` Sidequest keeps ${config.fees.host_bps / 100}% of your payout.` : " You get the costs back in full."}
+                {config.fees.host_bps ? ` Sidequest keeps ${config.fees.host_bps / 100}% of what you collect.` : " You get the full cost to book with."}
               </p>
             )}
           </div>
@@ -229,7 +246,14 @@ function Editor({ draft, setDraft, onPublish, publishing, hostName }: {
           <button className="btn btn-ink-signal" disabled={!valid || publishing} onClick={onPublish}>
             {publishing ? "Publishing" : "Publish quest"}
           </button>
-          {!valid && <p className="text-[13px] text-stamp">Add a title, at least one cost, and a group size of 2 or more.</p>}
+          {upfront && upfrontCents > 0 && (
+            <p className="text-[13px] text-muted">You book {money(upfrontCents)} with everyone&apos;s money, the day the quest locks.</p>
+          )}
+          {!valid && (
+            <p className="text-[13px] text-stamp">
+              {upfront ? "Add a title, at least one cost, and a group size of 2 or more." : "Add a shared cost you'd have to pay up front to publish."}
+            </p>
+          )}
         </div>
       </aside>
     </main>
