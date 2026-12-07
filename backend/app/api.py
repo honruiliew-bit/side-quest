@@ -254,6 +254,7 @@ class QuestIn(BaseModel):
     date: str
     start_time: str
     end_time: str = "18:00"
+    nights: int = Field(default=0, ge=0, le=6)  # an overnight trip ends this many days after it starts
     min_people: int = Field(ge=2, le=30)
     max_people: int = Field(ge=2, le=40)
     join_by_hours_before: int = Field(default=36, ge=1, le=336)
@@ -266,10 +267,13 @@ class QuestIn(BaseModel):
 def create_quest(body: QuestIn, user: User = Depends(require_user), db: Session = Depends(get_db)):
     if body.max_people < body.min_people:
         raise HTTPException(422, "The most people can't be lower than the minimum.")
+    fit = builder.upfront_fit([c.model_dump() for c in body.cost_lines])
+    if not fit["ok"]:
+        raise HTTPException(422, fit["note"])
     try:
         tz = ZoneInfo(body.tz)
         starts = datetime.fromisoformat(f"{body.date}T{body.start_time}").replace(tzinfo=tz)
-        ends = datetime.fromisoformat(f"{body.date}T{body.end_time}").replace(tzinfo=tz)
+        ends = datetime.fromisoformat(f"{body.date}T{body.end_time}").replace(tzinfo=tz) + timedelta(days=body.nights)
     except ValueError:
         raise HTTPException(422, "Use a date like 2026-10-17 and times like 08:10.")
     join_by = starts - timedelta(hours=body.join_by_hours_before)
@@ -350,6 +354,15 @@ def lock(quest_id: str, user: User = Depends(require_user), db: Session = Depend
     with locked(db, quest_id) as q:
         _host_only(q, user)
         engine.lock(db, q, reason=f"{user.name} locked the quest.")
+    return _detail(db, q, user)
+
+
+@router.post("/quests/{quest_id}/claim")
+def claim(quest_id: str, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    """The host paid for something and claims it back now. Instant, because the money was captured at lock."""
+    with locked(db, quest_id) as q:
+        _host_only(q, user)
+        engine.claim(db, q)
     return _detail(db, q, user)
 
 

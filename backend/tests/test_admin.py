@@ -156,7 +156,7 @@ def test_fee_changes_apply_to_new_quests_only_and_are_logged(client):
     assert client.get("/quests").json()[0]["hold_cents"] is not None
     assert next(q for q in client.get("/quests").json() if q["id"] == hv["id"])["hold_cents"] == hv["hold_cents"]
     hon = login(client, "hon")
-    draft = client.post("/quests/draft", json={"prompt": "bakery crawl"}, headers=hon).json()
+    draft = client.post("/quests/draft", json={"prompt": "cabin weekend upstate"}, headers=hon).json()
     new = client.post("/quests", json=draft, headers=hon).json()
     d = client.get(f"/quests/{new['id']}").json()
     assert d["fee_bps"] == 800 and d["fee_fixed_cents"] == 0

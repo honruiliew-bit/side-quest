@@ -34,7 +34,9 @@ export function MoneyRoute({ q }: { q: QuestDetail }) {
         ? `${money(paidOut)} paid to ${q.host.name}`
         : q.payout?.paused_reason
           ? "Paused: Sidequest is reviewing a report"
-          : `${q.payout?.hold_hours ?? 24} hours after the trip, unless someone reports a problem`,
+          : paidOut > 0
+            ? `${money(paidOut)} paid back against receipts, the rest after the trip`
+            : "Paid back against receipts, the rest after the trip",
       api: "Payouts v1",
     },
   ];

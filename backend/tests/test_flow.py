@@ -41,7 +41,7 @@ def login(client, persona):
     return {"Authorization": f"Bearer {r.json()['token']}"}
 
 
-SEEDED = {"HV": "HV-0417", "BK": "BK-0418", "RB": "RB-0419", "HH": "HH-0420", "RI": "RI-0421"}
+SEEDED = {"HV": "HV-0417", "CB": "CB-0418", "RB": "RB-0419", "HP": "HP-0420", "RI": "RI-0421"}
 
 
 def quest_by_code(client, prefix):
@@ -96,7 +96,6 @@ def test_full_lifecycle(client):
     assert all(m["status"] == "charged" and m["charged_cents"] == 6729 for m in charged)
     assert all(m["charged_cents"] <= m["hold_cents"] for m in charged)
     assert d["money"]["charged_cents"] == 6729 * 7
-
     # Leo drops out after lock through the agent. It becomes a swap proposal for the host.
     r = client.post(f"/quests/{qid}/chat", json={"text": "Sorry everyone, I can't make it anymore"}, headers=leo).json()
     assert "leave_quest" in r["reply"]["tools"]
@@ -154,7 +153,7 @@ def test_leave_before_lock_is_instant_and_promotes_standby(client):
 
 def test_deadline_without_enough_people_releases_everyone(client):
     hon = login(client, "hon")
-    r = client.post("/quests/draft", json={"prompt": "bakery crawl for 6 people this weekend"}, headers=hon)
+    r = client.post("/quests/draft", json={"prompt": "hotpot night for 6 people this weekend"}, headers=hon)
     draft = r.json()
     assert draft["cost_lines"] and draft["source"] == "offline"
     draft["join_by_hours_before"] = 1
@@ -169,22 +168,22 @@ def test_deadline_without_enough_people_releases_everyone(client):
 
 
 def test_webhook_confirms_ledger(client):
-    hv = quest_by_code(client, "BK")
+    cb = quest_by_code(client, "CB")
     # PayPal ids are staff only: a guest or member sees the event but not the id.
-    assert all(e["ref"] is None for e in client.get(f"/quests/{hv['id']}").json()["ledger"])
-    d = client.get(f"/quests/{hv['id']}", headers=login(client, "kai")).json()
+    assert all(e["ref"] is None for e in client.get(f"/quests/{cb['id']}").json()["ledger"])
+    d = client.get(f"/quests/{cb['id']}", headers=login(client, "kai")).json()
     entry = [e for e in d["ledger"] if e["kind"] == "hold"][0]
     event = {"id": "WH-1", "event_type": "PAYMENT.AUTHORIZATION.CREATED", "resource": {"id": entry["ref"]}}
     assert client.post("/webhooks/paypal", json=event).json()["status"] == "confirmed"
     assert client.post("/webhooks/paypal", json=event).json()["status"] == "duplicate"
-    d = client.get(f"/quests/{hv['id']}").json()
+    d = client.get(f"/quests/{cb['id']}").json()
     assert [e for e in d["ledger"] if e["id"] == entry["id"]][0]["confirmed"] is True
 
 
 def test_approved_order_webhook_authorizes(client):
-    bk = quest_by_code(client, "BK")
+    cb = quest_by_code(client, "CB")
     dev = login(client, "dev")
-    hold = client.post(f"/quests/{bk['id']}/holds", headers=dev).json()
+    hold = client.post(f"/quests/{cb['id']}/holds", headers=dev).json()
     event = {"id": "WH-2", "event_type": "CHECKOUT.ORDER.APPROVED", "resource": {"id": hold["order_id"]}}
     assert client.post("/webhooks/paypal", json=event).json()["status"] == "authorized"
 
@@ -200,7 +199,7 @@ def test_mcp_lists_quests(client):
     assert {"list_quests", "get_quest", "hold_spot", "check_my_spot"} <= set(names)
     r = client.post("/mcp/", json={"jsonrpc": "2.0", "id": 3, "method": "tools/call",
                                    "params": {"name": "hold_spot", "arguments": {
-                                       "quest_id": quest_by_code(client, "BK")["id"], "name": "Riley",
+                                       "quest_id": quest_by_code(client, "CB")["id"], "name": "Riley",
                                        "email": "riley@example.com"}}}, headers=headers)
     body = r.json()["result"]
     assert "approve_url" in str(body)
@@ -216,9 +215,9 @@ def test_proposal_runs_once_and_duplicates_collapse(client):
     from app.models import Quest
     from app import engine
 
-    hh = quest_by_code(client, "HH")
+    hp = quest_by_code(client, "HP")
     with session_scope() as db:
-        q = db.get(Quest, hh["id"])
+        q = db.get(Quest, hp["id"])
         dev = [m for m in q.memberships if m.user.persona == "dev"][0]
         leo = [m for m in q.memberships if m.user.persona == "leo"][0]
         acts = [{"type": "promote", "membership_id": leo.id},
@@ -235,6 +234,20 @@ def test_proposal_runs_once_and_duplicates_collapse(client):
     leo_h = login(client, "leo")
     assert client.post(f"/proposals/{pid}/seat", json={"accept": True}, headers=leo_h).status_code == 200
     assert client.post(f"/proposals/{pid}/seat", json={"accept": True}, headers=leo_h).status_code == 409
-    d = client.get(f"/quests/{hh['id']}").json()
+    d = client.get(f"/quests/{hp['id']}").json()
     assert sum(1 for e in d["ledger"] if e["kind"] == "refund") == 1
     assert sum(1 for e in d["ledger"] if e["kind"] == "charge" and e["user"]["name"] == "Leo") == 1
+
+
+def test_builder_and_publish_turn_away_plans_with_nothing_to_pay_up_front(client):
+    hon = login(client, "hon")
+    draft = client.post("/quests/draft", json={"prompt": "bakery crawl in Brooklyn"}, headers=hon).json()
+    assert draft["fit"]["ok"] is False and "don't need Sidequest" in draft["fit"]["note"]
+    r = client.post("/quests", json=draft, headers=hon)
+    assert r.status_code == 422 and "up front" in r.json()["detail"]
+    cabin = client.post("/quests/draft", json={"prompt": "cabin weekend for 8 of us"}, headers=hon).json()
+    assert cabin["fit"]["ok"] and cabin["nights"] == 1
+    made = client.post("/quests", json=cabin, headers=hon).json()
+    q = client.get(f"/quests/{made['id']}").json()
+    from datetime import datetime
+    assert (datetime.fromisoformat(q["ends_at"]) - datetime.fromisoformat(q["starts_at"])).days >= 1

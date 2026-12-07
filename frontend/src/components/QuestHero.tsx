@@ -139,7 +139,9 @@ function Fare({ q, onChange }: { q: QuestDetail; onChange: (q: QuestDetail) => v
       ? "Lock when you're ready, or by the join deadline. Each hold is charged at the split for everyone who's in."
       : `It's running. When ${q.host.name} locks it, PayPal charges the final split, never more than ${money(q.hold_cents)}.`;
   }
-  if (q.status === "locked") nextStep = "Everyone was charged once, at the final split. The host is paid after the trip.";
+  if (q.status === "locked") nextStep = isHost
+    ? "Everyone has paid in. Book what you need, add the receipt, and claim it back straight away."
+    : `Everyone was charged once, at the final split. Sidequest holds it and pays ${q.host.name} back for what they book.`;
   if (q.status === "completed" || q.status === "cancelled") nextStep = "";
 
   const joinable = (q.status === "open" || q.status === "on") && new Date(q.join_by).getTime() > Date.now();
@@ -299,6 +301,8 @@ function PayoutStatus({ q, onChange }: { q: QuestDetail; onChange: (q: QuestDeta
   const when = `${due.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: q.tz })}, ${clock(q.payout.due_at, q.tz)}`;
   const open = (q.cases ?? []).filter((c) => c.status === "open");
   const mineOpen = open.find((c) => c.mine);
+  const claim = q.payout.claim;
+  const paidBack = q.money.paid_out_cents;
 
   const post = async (path: string, json: unknown, done: string) => {
     setBusy(true);
@@ -341,10 +345,28 @@ function PayoutStatus({ q, onChange }: { q: QuestDetail; onChange: (q: QuestDeta
       ) : (
         <>
           <div className="font-bold">{isHost ? "Your payout" : `${q.host.name}'s payout`}</div>
+          {paidBack > 0 && (
+            <p>{isHost ? "You were" : `${q.host.name} was`} paid back {money(paidBack)} for what {isHost ? "you" : "they"} booked, against a receipt.</p>
+          )}
+          {isHost && claim && claim.cents > 0 && (
+            <div className="flex flex-col gap-2 rounded border-2 border-money p-3">
+              <p><strong>{money(claim.cents)} ready to claim.</strong> Your receipts prove you paid it. It goes to your PayPal now.</p>
+              <button className="btn btn-money btn-sm self-start" disabled={busy}
+                onClick={() => post(`/quests/${q.id}/claim`, {}, `Paid back ${money(claim.cents)} through PayPal Payouts.`)}>
+                Claim {money(claim.cents)} back
+              </button>
+            </div>
+          )}
+          {isHost && claim && claim.cents === 0 && paidBack === 0 && (
+            <p>
+              Paid for the van or the cabin? Add the receipt under Receipts and claim it back straight away.
+              {claim.waiting > 0 ? ` ${claim.waiting} receipt${claim.waiting === 1 ? "" : "s"} couldn't be checked, so ${claim.waiting === 1 ? "it waits" : "they wait"} for the payout after the trip.` : ""}
+            </p>
+          )}
           <p>
             {isDue
               ? q.payout.blocker ?? "Ready to release."
-              : `Releases on its own ${when}, ${q.payout.hold_hours} hours after the trip, unless someone reports a problem.`}
+              : `${paidBack > 0 ? "The rest releases" : "Releases"} on its own ${when}, ${q.payout.hold_hours} hours after the trip, unless someone reports a problem.`}
           </p>
           {isHost && isDue && !q.payout.blocker && (
             <button className="btn btn-money btn-sm" disabled={busy}

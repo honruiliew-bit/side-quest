@@ -108,7 +108,7 @@ def test_session_survives_demo_reset(client):
 
 def test_deadline_must_fit_in_paypal_hold_window(client):
     hon = login(client, "hon")
-    draft = client.post("/quests/draft", json={"prompt": "bakery crawl"}, headers=hon).json()
+    draft = client.post("/quests/draft", json={"prompt": "cabin weekend upstate"}, headers=hon).json()
     draft["date"] = "2027-03-01"
     r = client.post("/quests", json=draft, headers=hon)
     assert r.status_code == 422 and "29 days" in r.json()["detail"]
@@ -395,3 +395,83 @@ def test_member_can_pay_a_demo_invoice_but_nobody_else_can(client):
     after = next(d for d in client.get("/me/books", headers=sam).json()["dues"] if d["id"] == due["id"])
     assert after["status"] == "Paid"
     assert client.post(f"/invoices/{due['id']}/pay-demo", headers=sam).status_code == 409
+
+
+def test_host_claims_back_what_a_receipt_proves_and_the_rest_waits(client):
+    import base64
+
+    qid, hon = _locked_tour(client)
+    d = client.get(f"/quests/{qid}", headers=hon).json()
+    assert d["payout"]["claim"]["cents"] == 0
+    # Nothing to claim without a receipt, and only the host can claim.
+    assert client.post(f"/quests/{qid}/claim", headers=hon).status_code == 400
+    assert client.post(f"/quests/{qid}/claim", headers=login(client, "maya")).status_code == 403
+    # Hon rented the van for $200. The group only paid in $180 for it, so $180 comes back now.
+    png = base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"van rental receipt").decode()
+    r = client.post(f"/quests/{qid}/receipts", headers=hon, json={
+        "filename": "van.png", "media_type": "image/png", "data_base64": png,
+        "total_cents": 20000, "cost_line": "Minivan rental"})
+    assert r.status_code == 200, r.text
+    assert r.json()["quest"]["payout"]["claim"]["cents"] == 18000
+    d = client.post(f"/quests/{qid}/claim", headers=hon).json()
+    payouts = [e for e in d["ledger"] if e["kind"] == "payout"]
+    assert len(payouts) == 1 and payouts[0]["cents"] == 18000
+    assert d["status"] == "locked" and d["payout"]["claim"]["cents"] == 0
+    assert any("paid back $180.00" in m["body"] for m in d["messages"])
+    # Claiming twice pays nothing more.
+    assert client.post(f"/quests/{qid}/claim", headers=hon).status_code == 400
+    # After the trip the rest goes out, and the total never exceeds what the host is owed.
+    d = client.post(f"/demo/quests/{qid}/payout", headers=hon).json()
+    assert d["status"] == "completed"
+    m = client.get(f"/quests/{qid}", headers=login(client, "kai")).json()
+    paid = sum(e["cents"] for e in m["ledger"] if e["kind"] == "payout")
+    assert len([e for e in m["ledger"] if e["kind"] == "payout"]) == 2
+    from app.db import session_scope
+    from app.fees import quest_money_db
+    from app.models import Quest
+    with session_scope() as db:
+        money = quest_money_db(db, db.get(Quest, qid))
+        assert paid == money.host_due_cents and money.escrow_cents == 0
+
+
+def test_a_report_pauses_claims_and_real_quests_need_a_checked_receipt(client):
+    import base64
+
+    qid, hon = _locked_tour(client)
+    png = base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"van receipt two").decode()
+    client.post(f"/quests/{qid}/receipts", headers=hon, json={
+        "filename": "van.png", "media_type": "image/png", "data_base64": png,
+        "total_cents": 18000, "cost_line": "Minivan rental"})
+    client.post(f"/quests/{qid}/problem", json={"reason": "The van was never booked"}, headers=login(client, "maya"))
+    r = client.post(f"/quests/{qid}/claim", headers=hon)
+    assert r.status_code == 409 and "report" in r.json()["detail"]
+
+    # On a real quest, a receipt nobody could check waits for the normal payout after the trip.
+    from app.db import session_scope
+    from app.models import Quest
+    with session_scope() as db:
+        db.get(Quest, qid).tour = False
+        db.get(Quest, qid).payout_paused_reason = None
+    d = client.get(f"/quests/{qid}", headers=hon).json()
+    assert d["payout"]["claim"]["cents"] == 0 and d["payout"]["claim"]["waiting"] == 1
+
+
+def test_tour_claim_then_gas_receipt_still_settles_with_invoices(client):
+    import base64
+
+    qid, hon = _locked_tour(client)
+    van = base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"tour van").decode()
+    client.post(f"/quests/{qid}/receipts", headers=hon, json={
+        "filename": "van.png", "media_type": "image/png", "data_base64": van, "total_cents": 18000, "cost_line": "Minivan rental"})
+    assert client.post(f"/quests/{qid}/claim", headers=hon).status_code == 200
+    gas = base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"tour gas").decode()
+    client.post(f"/quests/{qid}/receipts", headers=hon, json={
+        "filename": "gas.png", "media_type": "image/png", "data_base64": gas, "total_cents": 9500, "cost_line": "Gas and tolls"})
+    d = client.post(f"/quests/{qid}/settle", json={}, headers=hon).json()
+    p = [x for x in d["proposals"] if x["status"] == "pending"][0]
+    # The van cost what was planned, so only the $35 of extra gas is invoiced.
+    assert all(a["type"] == "invoice" for a in p["actions"])
+    d = client.post(f"/proposals/{p['id']}/decide", json={"approve": True}, headers=hon).json()
+    assert any(e["kind"] == "invoice" for e in d["ledger"])
+    d = client.post(f"/demo/quests/{qid}/payout", headers=hon).json()
+    assert d["status"] == "completed"

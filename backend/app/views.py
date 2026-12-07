@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .models import Case, LedgerEntry, Message, Proposal, Quest, Receipt, User, aware, utcnow
-from .engine import (current_share, headcount, payout_blocker, payout_due_at, quest_hold, receipt_out, seated, standby,
+from .engine import (claimable, current_share, headcount, payout_blocker, payout_due_at, quest_hold, receipt_out, seated, standby,
                      trip_ends_at)
 from .config import settings
 from .paypal.gateway import paypal_mode
@@ -162,6 +162,7 @@ def quest_detail(db: Session, q: Quest, viewer: User | None, expose_ids: bool = 
             "paused_reason": q.payout_paused_reason,
             "blocker": payout_blocker(db, q) if q.status == "locked" else None,
             "hold_hours": settings.payout_hold_hours,
+            "claim": claimable(db, q) if q.status == "locked" else None,
         },
         "cases": [_case_view(db, c, viewer) for c in quest_cases],
         "timestamps": {

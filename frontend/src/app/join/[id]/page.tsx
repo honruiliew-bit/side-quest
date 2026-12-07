@@ -244,7 +244,7 @@ export default function JoinPage({ params }: { params: { id: string } }) {
             </div>
             <div className="panel p-5">
               <h3 className="h3">Never more than {money(q.hold_cents)}</h3>
-              <p className="mt-2 text-[15px] leading-relaxed">You're charged the final split for the real group. More people means you pay less, never more.</p>
+              <p className="mt-2 text-[15px] leading-relaxed">You're charged the final split for the real group. Sidequest holds it and pays {q.host.name} back once they show what they booked. More people means you pay less, never more.</p>
             </div>
             <div className="panel p-5">
               <h3 className="h3">No trip, no charge</h3>

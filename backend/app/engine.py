@@ -4,8 +4,10 @@ Lifecycle
   open       collecting holds. Each join is a PayPal authorization at the max price.
   on         the minimum is reached. Still open to more people, the share keeps dropping.
   locked     at the deadline (or when the host locks early) every seat is captured at the
-             final split. Standby holds stay in place until the trip starts, for swaps.
-  completed  after the trip the host is paid through PayPal Payouts.
+             final split and Sidequest holds it. Standby holds stay in place until the trip
+             starts, for swaps. Once the host has paid for something (the van, the cabin), they
+             add the receipt and claim it back straight away, up to what the group paid in for it.
+  completed  after the trip the rest is paid to the host through PayPal Payouts.
   cancelled  the minimum was never reached. Every hold is voided, nobody pays.
 
 Rules the agent cannot bend
@@ -450,12 +452,54 @@ def complete(db: Session, quest: Quest, reason: str = "The trip is over and nobo
     return result or {"payout_cents": 0, "batch_id": None}
 
 
-def pay_host_balance(db: Session, quest: Quest, note: str) -> dict | None:
+def claimable(db: Session, quest: Quest) -> dict:
+    """What the host can be paid back right now. Only what a checked receipt proves they already spent,
+    never more than the group paid in for that cost, and never more than Sidequest still holds.
+    Receipts that were flagged or couldn't be checked wait for the normal payout after the trip."""
+    from .fees import quest_money_db
+
+    out = {"cents": 0, "proven_cents": 0, "waiting": 0}
+    if quest.status != "locked":
+        return out
+    # The tour uses a sample receipt, which a careful reader may flag. Real quests only pay out checked ones.
+    instant = {"verified", "unverified", "flagged"} if quest.tour else {"verified"}
+    receipts = list(db.scalars(select(Receipt).where(Receipt.quest_id == quest.id, Receipt.status != "removed")))
+    usable = [r for r in receipts if r.status in instant and r.total_cents and r.cost_line]
+    out["waiting"] = sum(1 for r in receipts if r.status in {"flagged", "unverified"} and r not in usable)
+    shared = {l["label"]: int(l["cents"]) for l in quest.cost_lines if l.get("split") == "shared"}
+    proven = sum(min(sum(r.total_cents for r in usable if r.cost_line == line), planned)
+                 for line, planned in shared.items())
+    money = quest_money_db(db, quest)
+    out["proven_cents"] = proven
+    out["cents"] = max(0, min(proven - money.paid_out_cents, money.escrow_cents))
+    return out
+
+
+def claim(db: Session, quest: Quest) -> dict:
+    """The host paid for something and wants it back now, not after the trip. The money was captured
+    at lock, so the payout goes out immediately."""
+    if quest.status != "locked":
+        raise QuestError("You can claim money back once the quest is locked and everyone has paid.")
+    if quest.payout_paused_reason:
+        raise QuestError(f"Paused while Sidequest reviews a report: {quest.payout_paused_reason}", 409)
+    c = claimable(db, quest)
+    if c["cents"] <= 0:
+        raise QuestError("Add a receipt for what you've paid for first. Once it's checked you can claim it back.")
+    result = pay_host_balance(db, quest, f"Paid back for {quest.code} {quest.title}", cents=c["cents"])
+    say(db, quest, f"{quest.host.name} showed a receipt and was paid back {fmt(c['cents'])} through PayPal Payouts. "
+                   f"The rest stays with Sidequest until after the trip.", meta={"event": "claim_paid"})
+    return result or {"payout_cents": 0, "batch_id": None}
+
+
+def pay_host_balance(db: Session, quest: Quest, note: str, cents: int | None = None) -> dict | None:
     """Send the host whatever Sidequest still holds for them: their share minus fees, plus any extra
-    costs members paid by invoice. Safe to call again later, it only ever sends the difference."""
+    costs members paid by invoice. Safe to call again later, it only ever sends the difference.
+    With cents, send at most that much (a claim against a receipt)."""
     from .fees import quest_money_db
 
     owed = quest_money_db(db, quest).escrow_cents if quest.status in {"locked", "completed"} else 0
+    if cents is not None:
+        owed = min(owed, cents)
     if owed <= 0:
         return None
     providers = {m.provider for m in quest.memberships if m.charged_cents}
@@ -873,7 +917,9 @@ def add_receipt(db: Session, quest: Quest, user: User, filename: str, media_type
             bought = datetime.fromisoformat(r.purchased_on).date()
             start = aware(quest.starts_at).date()
             end = trip_ends_at(quest).date()
-            if not (start - timedelta(days=7) <= bought <= end + timedelta(days=1)):
+            # A booking is usually paid well before the trip, so anything since the quest was posted counts.
+            posted = aware(quest.created_at).date() if quest.created_at else start
+            if not (min(start - timedelta(days=7), posted) <= bought <= end + timedelta(days=1)):
                 issues.append(f"Dated {r.purchased_on}, outside the trip.")
         except ValueError:
             issues.append("The date isn't a real date.")
