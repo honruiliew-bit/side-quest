@@ -61,7 +61,7 @@ export default function Admin() {
         {adminMode && (
           <div>
             <button className="btn btn-ink" onClick={async () => { await signInAs("kai"); toast("You're now Kai, a Sidequest admin."); }}>
-              Switch to Kai, the demo admin
+              Switch to Kai, a Sidequest admin
             </button>
           </div>
         )}
@@ -79,7 +79,7 @@ export default function Admin() {
             <h1 className="display text-[52px] sm:text-[68px]">Admin</h1>
             <p className="mt-3 text-[17px]">Reports, payments and fees. Hosts never decide their own reports. Every decision here is logged.</p>
             {config?.demo_reset && (
-              <p className="mt-2 text-[14px] font-semibold">Demo: try anything. Everything here resets every night at {config.demo_reset}.</p>
+              <p className="mt-2 text-[14px] font-semibold">Data on this server resets every night at {config.demo_reset}.</p>
             )}
           </div>
           {t && (

@@ -177,13 +177,13 @@ def test_seeded_admin_data_and_audit_tools(client):
     cases = client.get("/admin/cases", headers=kai).json()
     seeded = {c["quest"]["code"][:2]: c for c in cases}
     assert seeded["JB"]["status"] == "open" and seeded["JB"]["host_response"]
-    assert seeded["RI"]["source"] == "paypal" and seeded["RI"]["quest"]["status"] == "completed"
-    assert seeded["CK"]["status"] == "resolved"
+    assert seeded["SK"]["source"] == "paypal" and seeded["SK"]["quest"]["status"] == "completed"
+    assert seeded["HK"]["status"] == "resolved"
     detail = client.get(f"/admin/cases/{seeded['JB']['id']}", headers=kai).json()
     assert detail["chat"] and detail["members"] and detail["money"]["escrow_cents"] > 0
     ov = client.get("/admin/overview", headers=kai).json()
     assert ov["totals"]["booking_fees_cents"] > 0 and ov["open_cases"] >= 2
-    mt = next(q for q in ov["quests"] if q["code"].startswith("MT"))
+    mt = next(q for q in ov["quests"] if q["code"].startswith("TG"))
     # Invoices paid after the trip were passed on to the host, so nothing is left sitting with Sidequest.
     assert mt["invoices_collected_cents"] > 0 and mt["escrow_cents"] == 0
     rec = client.post("/admin/reconcile", headers=kai).json()
@@ -249,7 +249,7 @@ def test_admin_can_ask_both_sides_privately(client):
     kai = login(client, "kai")
     c = next(x for x in client.get("/admin/cases", headers=kai).json() if x["source"] == "paypal" and x["status"] == "open")
     d = client.post(f"/admin/cases/{c['id']}/messages", headers=kai,
-                    json={"body": "Was the lobster stop in the plan you shared?", "to": "host"}).json()
+                    json={"body": "Were the closed trails in the plan you shared?", "to": "host"}).json()
     assert d["waiting_on"] == ["host"] and d["messages"][-1]["role"] == "admin"
     host = c["quest"]["host"]["persona"]
     # The host sees the question on the quest page and on My money. Other members don't see the thread.

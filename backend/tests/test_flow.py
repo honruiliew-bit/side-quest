@@ -44,7 +44,7 @@ def login(client, persona):
     return {"Authorization": f"Bearer {r.json()['token']}"}
 
 
-SEEDED = {"HV": "HV-0417", "CB": "CB-0418", "RB": "RB-0419", "HP": "HP-0420", "RI": "RI-0421"}
+SEEDED = {"HV": "HV-0417", "CB": "CB-0418", "RB": "RB-0419", "HP": "HP-0420", "SK": "SK-0421"}
 
 
 def quest_by_code(client, prefix):

@@ -106,7 +106,7 @@ export function FeesTab({ onChanged }: { onChanged: () => void }) {
             </button>
             <span className="text-[13px] text-muted">
               {fees.active_quests} active quests keep the fees they were posted with.
-              {config?.demo_reset ? ` In the demo, changes last until the nightly reset at ${config.demo_reset}.` : ""}
+              {config?.demo_reset ? ` Changes last until the nightly reset at ${config.demo_reset}.` : ""}
             </span>
           </div>
         </form>

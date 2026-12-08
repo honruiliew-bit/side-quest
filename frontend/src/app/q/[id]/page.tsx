@@ -74,7 +74,7 @@ export default function QuestPage({ params }: { params: { id: string } }) {
     return (
       <main className="mx-auto max-w-page px-4 py-20 sm:px-10">
         <h1 className="display text-[48px]">This quest doesn't exist.</h1>
-        <p className="mt-4 text-[17px]">It may have been removed after a demo reset.</p>
+        <p className="mt-4 text-[17px]">The link may be mistyped, or the host may have taken the quest down.</p>
         <Link href="/" className="btn btn-ink mt-6">See all departures</Link>
       </main>
     );

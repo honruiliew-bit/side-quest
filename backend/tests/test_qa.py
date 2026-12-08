@@ -227,29 +227,31 @@ def test_books_show_hosts_everything_and_members_only_their_own(client):
 
 
 def test_host_desk_tracks_who_still_owes(client):
-    hon = login(client, "hon")
-    books = client.get("/me/books", headers=hon).json()
+    xiaoyu = login(client, "priya")
+    books = client.get("/me/books", headers=xiaoyu).json()
     assert books["hosting"] is True
-    titles = {q["title"] for q in books["quests"]}
-    assert {"Montauk sunrise surf lesson", "Catskills fire tower hike"} <= titles
+    assert "Thanksgiving dinner" in {q["title"] for q in books["quests"]}
     open_dues = [d for d in books["dues"] if d["status"] == "Open"]
-    assert {d["person"] for d in open_dues} == {"Glenn", "Sam", "Karthik"}
+    assert {d["person"] for d in open_dues} == {"Glenn", "Sam"}
     assert all(d["source"] == "Simulated" for d in books["dues"])
     assert any(r["event"] == "Invoice paid" for r in books["ledger"])
 
     # Members only see their own invoices.
     leo = client.get("/me/books", headers=login(client, "leo")).json()
-    assert {d["person"] for d in leo["dues"]} == {"Glenn"} and leo["hosting"] is False
+    assert {d["person"] for d in leo["dues"]} == {"Glenn"}
 
     leo_due = next(d for d in open_dues if d["person"] == "Glenn")
-    note = {"subject": "Montauk gas", "note": "Hey Glenn, just a heads-up on the $11 for gas."}
+    note = {"subject": "Thanksgiving groceries", "note": "Hey Glenn, just a heads-up on the $11 for groceries."}
     assert client.post(f"/invoices/{leo_due['id']}/remind", json=note, headers=login(client, "leo")).status_code == 403
-    r = client.post(f"/invoices/{leo_due['id']}/remind", json=note, headers=hon)
+    r = client.post(f"/invoices/{leo_due['id']}/remind", json=note, headers=xiaoyu)
     assert r.status_code == 200 and r.json()["reminders"] == 1
-    again = client.post(f"/invoices/{leo_due['id']}/remind", json=note, headers=hon)
+    again = client.post(f"/invoices/{leo_due['id']}/remind", json=note, headers=xiaoyu)
     assert again.status_code == 400 and "12 hours" in again.json()["detail"]
 
-    theo_due = next(d for d in open_dues if d["person"] == "Karthik")
+    # Jessie's Hack Princeton weekend: Karthik has been reminded twice already.
+    jessie = client.get("/me/books", headers=login(client, "maya")).json()
+    assert "Hack Princeton" in {q["title"] for q in jessie["quests"]}
+    theo_due = next(d for d in jessie["dues"] if d["status"] == "Open" and d["person"] == "Karthik")
     assert theo_due["reminders"] == 2 and theo_due["can_remind"] is True
 
 
@@ -257,9 +259,9 @@ def test_invoice_paid_webhook_and_studio_proxy(client):
     from app.db import session_scope
     from app.models import Invoice, Quest
 
-    hon = login(client, "hon")
+    hon = login(client, "priya")  # Xiaoyu hosted Thanksgiving dinner
     with session_scope() as db:
-        q = db.query(Quest).filter(Quest.line_code == "MT").first()
+        q = db.query(Quest).filter(Quest.line_code == "TG").first()
         q_id = q.id
         sam = next(m for m in q.memberships if m.user.persona == "sam")
         inv = Invoice(quest_id=q.id, user_id=sam.user_id, membership_id=sam.id, paypal_id="INV2-TEST-PAID-0001",
@@ -342,7 +344,7 @@ def test_tour_accepts_the_official_sample_receipt_but_real_quests_do_not(client)
         r = engine.add_receipt(db, tour, hon, "sample.png", "image/png", b"\x89PNGsample-tour", pre_read=(claude_says, None))
         assert r.status == "verified" and r.total_cents == 9500 and r.issues == []
 
-        real = db.query(Quest).filter(Quest.line_code == "RI", Quest.tour.isnot(True)).first()
+        real = db.query(Quest).filter(Quest.line_code == "SK", Quest.tour.isnot(True)).first()
         host = db.get(User, real.host_id)
         r2 = engine.add_receipt(db, real, host, "sample.png", "image/png", b"\x89PNGsample-real", pre_read=(claude_says, None))
         assert r2.status == "rejected" and any("SAMPLE" in i for i in r2.issues)

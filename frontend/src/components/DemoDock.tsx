@@ -31,7 +31,7 @@ export function DemoDock({ q, onChange }: { q: QuestDetail; onChange: (q: QuestD
   return (
     <div className="demo-dock fixed bottom-4 left-4 z-40">
       {open ? (
-        <div className="toast w-[280px] rounded-md border-2 border-ink bg-stock p-4 shadow-[0_6px_0_var(--ink)]" role="region" aria-label="Demo controls">
+        <div className="toast w-[280px] rounded-md border-2 border-ink bg-stock p-4 shadow-[0_6px_0_var(--ink)]" role="region" aria-label="Simulation controls">
           <div className="flex items-center justify-between">
             <span className="font-bold">Simulate people</span>
             <button className="min-h-[36px] px-2 text-[14px] underline" onClick={() => setOpen(false)}>Hide</button>
@@ -57,8 +57,8 @@ export function DemoDock({ q, onChange }: { q: QuestDetail; onChange: (q: QuestD
         </div>
       ) : (
         <button className="btn btn-ghost btn-sm bg-stock" onClick={() => setOpen(true)} aria-expanded={false}>
-          <span className="sm:hidden">Demo</span>
-          <span className="hidden sm:inline">Demo: simulate people</span>
+          <span className="sm:hidden">Simulate</span>
+          <span className="hidden sm:inline">Simulate people</span>
         </button>
       )}
     </div>

@@ -142,7 +142,7 @@ def personas(db: Session = Depends(get_db)):
 @router.post("/auth/demo", dependencies=[Depends(require_admin_mode)])
 def auth_demo(body: DemoIn, db: Session = Depends(get_db)):
     if not settings.demo_mode:
-        raise HTTPException(403, "Demo sign-in is turned off.")
+        raise HTTPException(403, "That isn't available.")
     users = ensure_personas(db)
     user = users.get(body.persona)
     if not user:
@@ -651,7 +651,7 @@ def cron_tick(x_cron_secret: str | None = Header(default=None), db: Session = De
 
 def _demo_only():
     if not settings.demo_mode:
-        raise HTTPException(403, "Demo controls are turned off.")
+        raise HTTPException(403, "That isn't available.")
 
 
 class CrowdIn(BaseModel):
@@ -694,7 +694,7 @@ def demo_payout(quest_id: str, user: User | None = Depends(optional_user), db: S
     """The real payout waits 24 hours after the trip. The demo skips the wait, never the checks."""
     _demo_only()
     with locked(db, quest_id) as q:
-        engine.complete(db, q, reason="Demo: skipped the wait after the trip. Nobody reported a problem.")
+        engine.complete(db, q, reason="Paid out early from the guided tour. Nobody reported a problem.")
     return _detail(db, q, user)
 
 
@@ -713,5 +713,5 @@ def demo_reset(db: Session = Depends(get_db)):
 
     _demo_only()
     db.close()
-    demo.reset("Demo data reset from the menu.")
+    demo.reset("Data reset to the starting trips from the admin menu.")
     return {"ok": True}

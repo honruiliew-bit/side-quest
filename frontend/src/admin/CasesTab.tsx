@@ -278,7 +278,7 @@ function Thread({ c, draft, setDraft, to, setTo, onSent }: {
           </div>
           <label htmlFor="ask-input" className="sr-only">Message</label>
           <textarea id="ask-input" className="field" rows={3} value={draft} onChange={(e) => setDraft(e.target.value)} minLength={2} required
-            placeholder={`What do you need to know? For example: "Was the lobster stop in the plan you shared?"`} />
+            placeholder={`What do you need to know? For example: "Did the plan you shared say some trails might be closed?"`} />
           <button className="btn btn-ink btn-sm self-start" disabled={busy || draft.trim().length < 2} type="submit">
             {busy ? "Sending..." : `Send to ${to === "both" ? "both" : names[to]}`}
           </button>

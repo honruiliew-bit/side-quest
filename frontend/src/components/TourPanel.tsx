@@ -155,7 +155,7 @@ export function TourPanel({ q, onChange }: { q: QuestDetail; onChange: (q: Quest
     },
     {
       id: "payout", who: "any", title: "The rest goes to the host",
-      body: `Whatever wasn't claimed against a receipt goes to the host ${q.payout?.hold_hours ?? 24} hours after the trip, unless someone reports a problem. The demo skips the wait, not the checks.`,
+      body: `Whatever wasn't claimed against a receipt goes to the host ${q.payout?.hold_hours ?? 24} hours after the trip, unless someone reports a problem. The tour skips the wait, not the checks.`,
       done: q.status === "completed", action: "Pay the host now", target: "money-h",
       run: async () => {
         await post(`/demo/quests/${q.id}/payout`);
@@ -187,7 +187,7 @@ export function TourPanel({ q, onChange }: { q: QuestDetail; onChange: (q: Quest
     return (
       <div className="fixed bottom-4 left-4 z-40">
         <button className="btn btn-ink btn-sm shadow-[0_4px_0_var(--signal)]" onClick={() => setOpen(true)}>
-          Guided demo {doneCount}/{steps.length}
+          Guided tour {doneCount}/{steps.length}
         </button>
       </div>
     );
@@ -202,11 +202,11 @@ export function TourPanel({ q, onChange }: { q: QuestDetail; onChange: (q: Quest
       <div aria-hidden="true" className="h-[220px] sm:h-[180px]" />
       <div className="fixed inset-x-0 bottom-0 z-40 px-3 pb-3 sm:px-4 sm:pb-4">
         <section
-          aria-label="Guided demo"
+          aria-label="Guided tour"
           className="toast mx-auto w-full max-w-[780px] overflow-hidden rounded-md border-2 border-ink bg-stock shadow-[0_6px_0_var(--ink)]"
         >
           <div className="flex items-center gap-3 bg-ink px-4 py-2 text-stock">
-            <span className="text-[13px] font-bold">Guided demo</span>
+            <span className="text-[13px] font-bold">Guided tour</span>
             <div className="flex flex-1 gap-1" aria-label={`${doneCount} of ${steps.length} done`}>
               {steps.map((s, i) => (
                 <span key={s.id} className={`h-[6px] flex-1 rounded-full ${s.done ? "bg-signal" : i === index ? "bg-stock" : "bg-stock/25"}`} />

@@ -25,7 +25,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <AdminTrigger>The group pays in first. Nobody chases.</AdminTrigger>
               <nav aria-label="More" className="flex flex-wrap gap-x-6 gap-y-2">
                 <Link href="/agents" className="text-ink underline">For AI agents (MCP)</Link>
-                <a href="https://github.com/honruiliew-bit/side-quest" className="text-ink underline">Source on GitHub</a>
               </nav>
             </div>
           </footer>

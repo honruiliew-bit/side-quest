@@ -117,7 +117,7 @@ def test_receipts_are_read_by_claude_and_checked():
     from app.models import Quest, User
 
     with session_scope() as db:
-        q = db.scalar(select(Quest).where(Quest.line_code == "RI"))  # finished trip with a "Gas and tolls" line
+        q = db.scalar(select(Quest).where(Quest.line_code == "SK"))  # finished trip with a "Gas and tolls" line
         ana = db.get(User, q.host_id)
         good = engine.add_receipt(db, q, ana, "gas.png", "image/png", b"\x89PNGgood")
         bad = engine.add_receipt(db, q, ana, "big.png", "image/png", b"\x89PNGbad")
@@ -150,7 +150,7 @@ def test_models_without_forced_tool_choice_still_work():
     assert kinds == ["tool", "auto"]  # one rejected attempt, then auto
     assert llm._forced_ok is False
     with session_scope() as db:
-        q = db.scalar(select(Quest).where(Quest.line_code == "RI"))
+        q = db.scalar(select(Quest).where(Quest.line_code == "SK"))
         r = engine.add_receipt(db, q, db.get(User, q.host_id), "gas2.png", "image/png", b"\x89PNGagain")
         assert r.reader == "claude" and r.total_cents == 9500
     assert (REQUESTS[-1].get("tool_choice") or {}).get("type") == "auto"  # no second rejected attempt

@@ -34,7 +34,7 @@ def _limit_reviews(user_id: str) -> None:
 
 def require_admin(user: User = Depends(require_user)) -> User:
     if not user.is_admin:
-        raise HTTPException(403, "Admins only. In the demo, switch to Kai from the menu in the top right.")
+        raise HTTPException(403, "Only Sidequest staff can open this.")
     return user
 
 

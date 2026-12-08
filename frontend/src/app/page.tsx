@@ -23,7 +23,7 @@ export default function Home() {
       await signInAs("leo");
       router.push(`/q/${id}`);
     } catch (e) {
-      toast(e instanceof Error ? e.message : "Couldn't start the demo.", "error");
+      toast(e instanceof Error ? e.message : "Couldn't start the tour.", "error");
       setStarting(false);
     }
   };
