@@ -27,7 +27,7 @@ export function ListingCard({ q }: { q: QuestCard }) {
   const price = q.status === "locked" || done ? q.share_cents : q.hold_cents;
   return (
     <Link href={href} className="group flex flex-col gap-3 no-underline">
-      <div className="aspect-[4/3] overflow-hidden rounded-md border-2 border-ink shadow-[0_6px_0_var(--ink)] transition-transform duration-150 group-hover:-translate-y-[2px] group-active:translate-y-0">
+      <div className="flex aspect-[4/3] rounded-md border-2 border-ink shadow-[0_6px_0_var(--ink)] transition-transform duration-150 group-hover:-translate-y-[2px] group-active:translate-y-0">
         <QuestCover
           q={q}
           status={<span className="rounded-full border-2 border-current bg-stock/90 px-2.5 py-0.5 text-[12px] font-bold text-ink">{statusText(q)}</span>}

@@ -89,7 +89,7 @@ export default function JoinPage({ params }: { params: { id: string } }) {
           </p>
         </header>
 
-        <div className="aspect-[4/3] overflow-hidden rounded-md border-2 border-ink shadow-[0_8px_0_var(--ink)] sm:aspect-[16/5] lg:aspect-[7/2]">
+        <div className="flex aspect-[4/3] rounded-md border-2 border-ink shadow-[0_8px_0_var(--ink)] sm:aspect-[16/5] lg:aspect-[7/2]">
           <QuestCover q={q} size="wide" status={<Board text={board} length={15} size="sm" label={`Status: ${board.toLowerCase()}`} />} />
         </div>
 

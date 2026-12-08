@@ -27,7 +27,7 @@ export function QuestCover({ q, size = "card", status }: { q: CoverQuest; size?:
   const wide = size === "wide";
   return (
     <div
-      className={`relative flex h-full w-full flex-col justify-between overflow-hidden ${wide ? "p-6 sm:p-8" : "p-4"} ${
+      className={`relative flex min-h-full w-full flex-col justify-between gap-2 overflow-hidden rounded-[4px] [container-type:inline-size] ${wide ? "p-6 sm:p-8" : "p-4"} ${
         boarding ? "bg-signal text-ink" : "bg-board text-stock"
       }`}
     >
@@ -38,7 +38,7 @@ export function QuestCover({ q, size = "card", status }: { q: CoverQuest; size?:
       </div>
       <div className="relative flex min-w-0 flex-col gap-3">
         <div
-          className={`display line-clamp-2 ${wide ? "text-[44px] sm:text-[72px]" : "text-[42px]"}`}
+          className={`display line-clamp-2 ${wide ? "text-[clamp(36px,8cqw,72px)]" : "text-[clamp(28px,12cqw,42px)]"}`}
           title={dest}
         >
           {dest}
