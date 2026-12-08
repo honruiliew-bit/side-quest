@@ -287,17 +287,19 @@ def test_nightly_demo_reset(client, monkeypatch):
     assert client.get("/config").json()["demo_reset"] == "4:00 am ET"  # shown on the admin page
 
 
-def test_old_sample_trips_are_replaced_once():
+def test_sample_data_version_and_thanksgiving_price():
     from app.db import session_scope
-    from app.models import Quest
-    from app.seed import has_old_sample_trips
+    from app.models import AuditLog, Quest
+    from app.seed import SEED_ACTION, sample_data_outdated
 
     with session_scope() as db:
-        assert has_old_sample_trips(db) is False  # current trips: nothing to replace
-        sk = db.query(Quest).filter(Quest.line_code == "SK").first()
-        sk.line_code = "RI"
-        for code, old in (("TG", "MT"), ("HK", "CK")):
-            db.query(Quest).filter(Quest.line_code == code).first().line_code = old
+        assert sample_data_outdated(db) is False  # just seeded at the current version
+        tg = db.query(Quest).filter(Quest.line_code == "TG").first()
+        charged = [m for m in tg.memberships if m.status == "charged"]
+        assert len(charged) == 6 and {m.charged_cents for m in charged} == {3523}
+        assert "Honrui" in {m.user.name for m in charged} and "Sam" not in {m.user.name for m in charged}
+        for a in db.query(AuditLog).filter(AuditLog.action == SEED_ACTION):
+            a.detail = {"version": 1}
         db.flush()
-        assert has_old_sample_trips(db) is True
+        assert sample_data_outdated(db) is True
         db.rollback()

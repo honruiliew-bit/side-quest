@@ -231,7 +231,7 @@ def test_host_desk_tracks_who_still_owes(client):
     assert books["hosting"] is True
     assert "Thanksgiving dinner" in {q["title"] for q in books["quests"]}
     open_dues = [d for d in books["dues"] if d["status"] == "Open"]
-    assert {d["person"] for d in open_dues} == {"Glenn", "Sam"}
+    assert {d["person"] for d in open_dues} == {"Glenn", "Honrui"}
     assert all(d["source"] == "Simulated" for d in books["dues"])
     assert any(r["event"] == "Invoice paid" for r in books["ledger"])
 
@@ -262,7 +262,7 @@ def test_invoice_paid_webhook_and_studio_proxy(client):
     with session_scope() as db:
         q = db.query(Quest).filter(Quest.line_code == "TG").first()
         q_id = q.id
-        sam = next(m for m in q.memberships if m.user.persona == "sam")
+        sam = next(m for m in q.memberships if m.user.persona == "hon")
         inv = Invoice(quest_id=q.id, user_id=sam.user_id, membership_id=sam.id, paypal_id="INV2-TEST-PAID-0001",
                       cents=1100, item="test")
         db.add(inv)
@@ -273,7 +273,7 @@ def test_invoice_paid_webhook_and_studio_proxy(client):
     assert client.post("/webhooks/paypal", json=event).json()["status"] == "paid"
     assert client.post("/webhooks/paypal", json=event).json()["status"] == "duplicate"
     books = client.get("/me/books", headers=hon).json()
-    paid = [r for r in books["ledger"] if r["quest_id"] == q_id and r["person"] == "Sam" and r["event"] == "Invoice paid"
+    paid = [r for r in books["ledger"] if r["quest_id"] == q_id and r["person"] == "Honrui" and r["event"] == "Invoice paid"
             and r["confirmed"] == "Yes"]
     assert len(paid) == 1 and "paypal_id" not in paid[0]  # hosts see the event, not PayPal's id
 
@@ -392,9 +392,9 @@ def test_unanswered_seat_offer_lapses(client):
 
 
 def test_member_can_pay_a_demo_invoice_but_nobody_else_can(client):
-    sam = login(client, "sam")
+    sam = login(client, "hon")  # Honrui still owes for Thanksgiving dinner
     due = next(d for d in client.get("/me/books", headers=sam).json()["dues"] if d["status"] == "Open")
-    assert client.post(f"/invoices/{due['id']}/pay-demo", headers=login(client, "hon")).status_code == 404
+    assert client.post(f"/invoices/{due['id']}/pay-demo", headers=login(client, "sam")).status_code == 404
     assert client.post(f"/invoices/{due['id']}/pay-demo", headers=sam).status_code == 200
     after = next(d for d in client.get("/me/books", headers=sam).json()["dues"] if d["id"] == due["id"])
     assert after["status"] == "Paid"

@@ -54,14 +54,14 @@ async def lifespan(app: FastAPI):
     init_db()
     if settings.seed_on_start:
         from app import demo
-        from app.seed import has_old_sample_trips
+        from app.seed import sample_data_outdated
 
         with session_scope() as db:
-            outdated = has_old_sample_trips(db)
+            outdated = sample_data_outdated(db)
         if outdated:
-            # One time only: swap the old sample trips for the current ones.
+            # Once per SEED_VERSION: replace everything with the current sample data.
             demo.reset("Sample trips updated on startup.")
-            log.info("replaced the old sample trips")
+            log.info("replaced the sample data with the current version")
         with session_scope() as db:
             if seed_if_empty(db):
                 log.info("seeded demo quests")

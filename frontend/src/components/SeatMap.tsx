@@ -60,7 +60,6 @@ export function SeatMap({ q }: { q: QuestDetail }) {
               ) : (
                 <span className="min-h-[22px]" />
               )}
-              {m?.provider === "sim" && <span className="text-[11px] text-muted">Simulated</span>}
             </div>
           );
         })}

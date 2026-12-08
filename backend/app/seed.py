@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import cases, engine, fees
+from . import cases, engine, fees, pricing
 from .auth import ensure_personas
 from .db import Base, engine as db_engine
 import secrets
@@ -20,6 +20,11 @@ from .models import AuditLog, Case, CaseMessage, FeeSchedule, Invoice, LedgerEnt
 from .paypal.gateway import gateway_for
 
 TZ = ZoneInfo("America/New_York")
+
+# Bump this whenever the sample data changes. On startup the API notices an older version and
+# replaces everything with the current sample data, once.
+SEED_VERSION = 3
+SEED_ACTION = "sample_data"
 
 
 def _at(d: date, hh: int, mm: int = 0) -> datetime:
@@ -224,6 +229,9 @@ def seed(db: Session) -> None:
 
     seed_history(db, p)
     seed_cases(db, p)
+    db.add(AuditLog(action=SEED_ACTION, summary="Sample trips loaded.", detail={"version": SEED_VERSION},
+                    created_at=utcnow() - timedelta(days=90)))
+    db.flush()
 
 
 def _past_trip(db: Session, host: User, members: list[User], *, days_ago: int, overage_each: int,
@@ -234,6 +242,12 @@ def _past_trip(db: Session, host: User, members: list[User], *, days_ago: int, o
     # A trip posted before launch pricing kept the beta terms: no fees.
     if days_ago + 9 > LAUNCH_DAYS_AGO:
         kw = {**kw, "fee_bps": 0, "fee_fixed_cents": 0, "host_fee_bps": 0}
+    else:
+        s = fees.settings
+        kw = {**kw, "fee_bps": s.booking_fee_bps, "fee_fixed_cents": s.booking_fee_fixed_cents,
+              "host_fee_bps": s.host_fee_bps}
+    if callable(kw.get("cost_lines")):
+        kw["cost_lines"] = kw["cost_lines"](kw["fee_bps"], kw["fee_fixed_cents"])
     q = _quest(db, host, starts_at=now + timedelta(days=1), ends_at=None, join_by=now + timedelta(hours=12), **kw)
     for m in members:
         _join(db, q, m)
@@ -289,8 +303,19 @@ def _friday_before(day: date) -> date:
 
 def seed_history(db: Session, p: dict[str, User]) -> None:
     today = datetime.now(TZ).date()
+
+    def thanksgiving_costs(fee_bps: int, fee_fixed: int) -> list[dict]:
+        """Groceries sized so each of the six pays exactly $35.23, whatever the fee terms."""
+        target, people, other = 3523, 6, 4900 + 2800
+        base = next(b for b in range(target, 0, -1) if b + pricing.booking_fee(b, fee_bps, fee_fixed) <= target)
+        return [
+            {"label": "Turkey and groceries", "cents": base * people - other, "split": "shared"},
+            {"label": "Wine and cider", "cents": 4900, "split": "shared"},
+            {"label": "Folding table and chair rental", "cents": 2800, "split": "shared"},
+        ]
+
     _past_trip(
-        db, p["priya"], [p[w] for w in ("priya", "maya", "dev", "leo", "sam", "noor")],
+        db, p["priya"], [p[w] for w in ("priya", "maya", "dev", "leo", "hon", "noor")],
         days_ago=(today - _last_thanksgiving(today)).days, overage_each=1100, paid={"maya", "dev", "noor"},
         hours=(15, 22),
         line_code="TG", title="Thanksgiving dinner", area="Upper West Side",
@@ -298,11 +323,7 @@ def seed_history(db: Session, p: dict[str, User]) -> None:
                 "Bring a bottle if you like.",
         from_label="Upper West Side", to_label="Upper West Side", meet_point="Xiaoyu's apartment, near 86th St station",
         min_people=5, max_people=6,
-        cost_lines=[
-            {"label": "Turkey and groceries", "cents": 26000, "split": "shared"},
-            {"label": "Wine and cider", "cents": 8000, "split": "shared"},
-            {"label": "Folding table and chair rental", "cents": 4000, "split": "shared"},
-        ],
+        cost_lines=thanksgiving_costs,
         itinerary=[
             {"time": "3:00 pm", "title": "Doors open", "detail": "Help with the sides if you like"},
             {"time": "5:00 pm", "title": "Dinner", "detail": "Turkey, stuffing, mac and cheese, greens"},
@@ -443,10 +464,13 @@ def aware_dt(dt: datetime) -> datetime:
     return dt if dt.tzinfo else dt.replace(tzinfo=TZ)
 
 
-def has_old_sample_trips(db: Session) -> bool:
-    """The finished trips before Hack Princeton, Thanksgiving dinner and the Catskills ski trip."""
-    codes = set(db.scalars(select(Quest.line_code).where(Quest.tour.isnot(True))))
-    return bool(codes & {"RI", "MT", "CK"}) and not codes & {"SK", "TG", "HK"}
+def sample_data_outdated(db: Session) -> bool:
+    """True when the database holds sample data from an older SEED_VERSION."""
+    if not db.scalar(select(Quest.id).limit(1)):
+        return False  # empty: seed_if_empty fills it
+    versions = [a.detail.get("version") for a in db.scalars(select(AuditLog).where(AuditLog.action == SEED_ACTION))
+                if a.detail]
+    return SEED_VERSION not in versions
 
 
 def seed_if_empty(db: Session) -> bool:
