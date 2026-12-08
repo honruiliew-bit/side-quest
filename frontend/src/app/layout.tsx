@@ -26,7 +26,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 <Link href="/agents" className="text-ink underline">For AI agents (MCP)</Link>
                 <a href="https://github.com/honruiliew-bit/side-quest" className="text-ink underline">Source on GitHub</a>
               </nav>
-              <p>Built for the PayPal AI Hackathon with PayPal Orders, Payments, Payouts, Invoicing, the Agent Toolkit, Claude, AG Studio and Render.</p>
             </div>
           </footer>
           <Scout />
