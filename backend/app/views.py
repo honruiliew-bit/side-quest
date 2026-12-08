@@ -24,7 +24,7 @@ def user_out(u: User | None) -> dict | None:
     if not u:
         return None
     return {"id": u.id, "name": u.name, "initials": u.initials, "color": u.color, "persona": u.persona,
-            "is_admin": bool(u.is_admin)}
+            "is_admin": bool(u.is_admin), "is_guest": bool(u.is_guest)}
 
 
 def quest_card(q: Quest) -> dict:

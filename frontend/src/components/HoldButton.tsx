@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import { money } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import type { QuestDetail } from "@/lib/types";
+import { AccountForm } from "./AccountForm";
 import { MockPayPalSheet } from "./MockPayPalSheet";
 
 type HoldStart = { membership_id: string; order_id: string; approve_url: string | null; hold_cents: number };
@@ -39,7 +40,15 @@ export function HoldButton({ q, onDone }: { q: QuestDetail; onDone: (q: QuestDet
     );
   };
 
-  if (!user) return <p className="text-[15px] text-muted">Pick who you are in the top right to hold a spot.</p>;
+  if (!user) return <p className="text-[15px] text-muted">One moment...</p>;
+  if (user.is_guest)
+    return (
+      <AccountForm
+        title="Create your account to hold your spot"
+        blurb="Just your name and email, so the group knows who's coming. Then you'll approve the hold with PayPal."
+        submitLabel="Create account and continue"
+      />
+    );
 
   if (config?.paypal_mode === "sandbox" && config.paypal_client_id) {
     return (

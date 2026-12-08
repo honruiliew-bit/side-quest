@@ -11,9 +11,9 @@ type Session = {
   user: UserLite | null;
   personas: UserLite[];
   ready: boolean;
-  /** On only after the server accepted the admin passcode. Switching people needs it. */
+  /** The hidden admin toggle (five quick clicks on the footer tagline). Switching people needs it. */
   adminMode: boolean;
-  enterAdminMode: (passcode: string) => Promise<void>;
+  enterAdminMode: () => Promise<void>;
   exitAdminMode: () => void;
   signInAs: (persona: string) => Promise<void>;
   signIn: (name: string, email: string) => Promise<void>;
@@ -66,16 +66,32 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     writeJSON(USER_KEY, u);
   };
 
-  // Back to the account you signed in with yourself, or signed out if there wasn't one.
+  // Every visitor is someone: a first visit browses as "Adventurer" and makes an account only to pay or host.
+  const becomeGuest = useCallback(async () => {
+    setToken(null);
+    try {
+      const res = await api<{ token: string; user: UserLite }>("/auth/guest", { method: "POST" });
+      setToken(res.token);
+      remember(res.user);
+    } catch {
+      remember(null);
+    }
+  }, []);
+
+  // Back to the account you had before admin mode, or a fresh Adventurer if there wasn't one.
   const leaveAdminMode = useCallback(() => {
     const own = readJSON<Saved>(OWN_KEY);
     setAdminKey(null);
     writeJSON(OWN_KEY, null);
     setAdminMode(false);
     setPersonas([]);
-    setToken(own?.token ?? null);
-    remember(own?.user ?? null);
-  }, []);
+    if (own?.token && own.user) {
+      setToken(own.token);
+      remember(own.user);
+    } else {
+      void becomeGuest();
+    }
+  }, [becomeGuest]);
 
   const signInAs = useCallback(async (persona: string) => {
     const res = await api<{ token: string; user: UserLite }>("/auth/demo", { method: "POST", json: { persona } });
@@ -90,12 +106,11 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signOut = useCallback(() => {
-    setToken(null);
-    remember(null);
-  }, []);
+    void becomeGuest();
+  }, [becomeGuest]);
 
-  const enterAdminMode = useCallback(async (passcode: string) => {
-    const { admin_key } = await api<{ admin_key: string }>("/auth/admin", { method: "POST", json: { passcode } });
+  const enterAdminMode = useCallback(async () => {
+    const { admin_key } = await api<{ admin_key: string }>("/auth/admin", { method: "POST" });
     writeJSON(OWN_KEY, { token: getToken(), user: readJSON<UserLite>(USER_KEY) } satisfies Saved);
     setAdminKey(admin_key);
     setAdminMode(true);
@@ -122,17 +137,20 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
             leaveAdminMode();
           }
         }
-        const cached = readJSON<UserLite>(USER_KEY);
-        if (getToken() && cached) {
+        let restored = false;
+        if (getToken() && readJSON<UserLite>(USER_KEY)) {
           try {
             const me = await api<{ user: UserLite }>("/me");
-            // A sample person outside admin mode is a leftover from the old demo. Start signed out.
-            if (me.user.persona && !admin) signOut();
-            else if (alive) setUser(me.user);
+            // A sample person outside admin mode is a leftover from the old demo. Start fresh.
+            if (!me.user.persona || admin) {
+              if (alive) remember(me.user);
+              restored = true;
+            }
           } catch {
-            signOut();
+            /* expired or unknown: start fresh below */
           }
         }
+        if (!restored && !admin) await becomeGuest();
       } catch (e) {
         toast(e instanceof Error ? e.message : "Couldn't load Sidequest.", "error");
       } finally {
@@ -142,7 +160,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     return () => {
       alive = false;
     };
-  }, [leaveAdminMode, signOut, toast]);
+  }, [becomeGuest, leaveAdminMode, toast]);
 
   const value = useMemo(
     () => ({ config, user, personas, ready, adminMode, enterAdminMode, exitAdminMode: leaveAdminMode, signInAs, signIn, signOut, toast }),

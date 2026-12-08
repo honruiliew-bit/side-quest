@@ -18,8 +18,8 @@ from sqlalchemy.orm import Session
 
 from . import cases, engine, fees, seed as seeding
 from .agent import builder, keeper, shopper
-from .auth import (ADMINS, PERSONAS, admin_mode_available, ensure_personas, get_or_create_user, issue_admin_key,
-                   issue_token, optional_user, require_admin_mode, require_user)
+from .auth import (ADMINS, PERSONAS, admin_mode_available, create_guest, ensure_personas, get_or_create_user,
+                   issue_admin_key, issue_token, optional_user, require_account, require_admin_mode, require_user)
 from .config import settings
 from .db import get_db
 from .models import Case, LedgerEntry, Membership, Proposal, Quest, Receipt, User, WebhookEvent, utcnow
@@ -126,13 +126,10 @@ class SignInIn(BaseModel):
     email: str = Field(min_length=3, max_length=200)
 
 
-class AdminModeIn(BaseModel):
-    passcode: str = Field(min_length=1, max_length=200)
-
-
 @router.post("/auth/admin")
-def auth_admin(body: AdminModeIn, request: Request):
-    return {"admin_key": issue_admin_key(body.passcode, request)}
+def auth_admin():
+    """The hidden admin toggle. Only works while ADMIN_MODE is on."""
+    return {"admin_key": issue_admin_key()}
 
 
 @router.get("/personas", dependencies=[Depends(require_admin_mode)])
@@ -154,11 +151,21 @@ def auth_demo(body: DemoIn, db: Session = Depends(get_db)):
     return {"token": issue_token(user), "user": user_out(user)}
 
 
+@router.post("/auth/guest")
+def auth_guest(db: Session = Depends(get_db)):
+    """First visit: browse as "Adventurer" without an account. Paying or hosting asks for one."""
+    user = create_guest(db)
+    db.commit()
+    return {"token": issue_token(user), "user": user_out(user)}
+
+
 @router.post("/auth/signin")
-def auth_signin(body: SignInIn, db: Session = Depends(get_db)):
+def auth_signin(body: SignInIn, current: User | None = Depends(optional_user), db: Session = Depends(get_db)):
     if "@" not in body.email:
         raise HTTPException(422, "Enter a valid email address.")
-    user = get_or_create_user(db, body.name, body.email)
+    if body.email.strip().lower().endswith("@guest.sidequest"):
+        raise HTTPException(422, "Enter your own email address.")
+    user = get_or_create_user(db, body.name, body.email, guest=current)
     db.commit()
     return {"token": issue_token(user), "user": user_out(user)}
 
@@ -275,7 +282,7 @@ class QuestIn(BaseModel):
 
 
 @router.post("/quests")
-def create_quest(body: QuestIn, user: User = Depends(require_user), db: Session = Depends(get_db)):
+def create_quest(body: QuestIn, user: User = Depends(require_account), db: Session = Depends(get_db)):
     if body.max_people < body.min_people:
         raise HTTPException(422, "The most people can't be lower than the minimum.")
     fit = builder.upfront_fit([c.model_dump() for c in body.cost_lines])

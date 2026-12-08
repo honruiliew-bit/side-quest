@@ -185,7 +185,7 @@ export function AgentPanel({ q, onChange }: { q: QuestDetail; onChange: (q: Ques
           </form>
         </>
       ) : (
-        <p className="text-[14px] text-muted">Pick who you are in the top right to talk to the agent.</p>
+        <p className="text-[14px] text-muted">One moment...</p>
       )}
 
       {isHost && (q.status === "locked" || q.status === "completed") && <SettleUp q={q} onChange={onChange} />}

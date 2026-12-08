@@ -28,7 +28,7 @@ os.environ.update({
     "BOOKING_FEE_FIXED_CENTS": "0",
     "ANTHROPIC_API_KEY": "",
     "DEMO_MODE": "1",
-    "ADMIN_PASSCODE": "letmein",
+    "ADMIN_MODE": "1",
     "SEED_ON_START": "1",
     "SCHEDULER_SECONDS": "3600",
     "CHAT_PER_MINUTE": "3",
@@ -45,7 +45,7 @@ from main import app  # noqa: E402
 def client():
     with TestClient(app) as c:
         # Persona switching and demo controls need admin mode; these tests run with it on.
-        c.headers["X-Admin-Key"] = c.post("/auth/admin", json={"passcode": "letmein"}).json()["admin_key"]
+        c.headers["X-Admin-Key"] = c.post("/auth/admin").json()["admin_key"]
         yield c
 
 
@@ -492,8 +492,40 @@ def test_switching_people_and_demo_controls_need_admin_mode(client):
     assert plain.post("/demo/tour").status_code == 403
     assert plain.post("/demo/reset").status_code == 403
     assert plain.post("/auth/demo", json={"persona": "kai"}, headers={"X-Admin-Key": "forged"}).status_code == 403
-    assert plain.post("/auth/admin", json={"passcode": "nope"}).status_code == 403
     # The sample people can't be claimed by typing their email, least of all Kai the admin.
     assert plain.post("/auth/signin", json={"name": "Me", "email": "kai@sidequest.demo"}).status_code == 403
     me = plain.post("/auth/signin", json={"name": "Real Person", "email": "real@example.com"}).json()
     assert me["user"]["is_admin"] is False
+
+
+def test_adventurer_browses_and_chats_but_needs_an_account_to_pay(client):
+    from fastapi.testclient import TestClient
+
+    from main import app
+
+    plain = TestClient(app)
+    g = plain.post("/auth/guest").json()
+    assert g["user"]["name"] == "Adventurer" and g["user"]["is_guest"] is True
+    guest = {"Authorization": f"Bearer {g['token']}"}
+    assert plain.get("/me", headers=guest).status_code == 200
+    assert plain.post("/quests/draft", json={"prompt": "kayaking next saturday"}, headers=guest).status_code == 200
+    qid = client.post("/demo/tour").json()["id"]  # a fresh quest with seats left
+    r = plain.post(f"/quests/{qid}/holds", headers=guest)
+    assert r.status_code == 403 and "account" in r.json()["detail"]
+    # Creating the account keeps the same person, now with a name.
+    me = plain.post("/auth/signin", json={"name": "Robin", "email": "robin@example.com"}, headers=guest).json()
+    assert me["user"]["id"] == g["user"]["id"] and me["user"]["name"] == "Robin" and me["user"]["is_guest"] is False
+    acct = {"Authorization": f"Bearer {me['token']}"}
+    assert plain.post(f"/quests/{qid}/holds", headers=acct).status_code == 200
+    assert plain.post("/auth/signin", json={"name": "x", "email": f"{g['user']['id']}@guest.sidequest"}).status_code == 422
+
+
+def test_admin_toggle_is_refused_when_admin_mode_is_off(client, monkeypatch):
+    from dataclasses import replace
+
+    from app import auth
+
+    monkeypatch.setattr(auth, "settings", replace(auth.settings, admin_mode=False))
+    assert client.post("/auth/admin").status_code == 403
+    # Even a key handed out earlier stops working once it's switched off.
+    assert client.post("/auth/demo", json={"persona": "kai"}).status_code == 403

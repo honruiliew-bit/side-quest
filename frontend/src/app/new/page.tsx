@@ -1,5 +1,6 @@
 "use client";
 
+import { AccountForm } from "@/components/AccountForm";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { LineBullet } from "@/components/Avatar";
@@ -112,17 +113,18 @@ export default function NewQuest() {
         </div>
       </section>
 
-      {draft && <Editor draft={draft} setDraft={setDraft} onPublish={publish} publishing={publishing} hostName={user?.name ?? "you"} />}
+      {draft && <Editor draft={draft} setDraft={setDraft} onPublish={publish} publishing={publishing} hostName={user?.is_guest ? "you" : user?.name ?? "you"} guest={!!user?.is_guest} />}
     </>
   );
 }
 
-function Editor({ draft, setDraft, onPublish, publishing, hostName }: {
+function Editor({ draft, setDraft, onPublish, publishing, hostName, guest }: {
   draft: Draft;
   setDraft: (d: Draft) => void;
   onPublish: () => void;
   publishing: boolean;
   hostName: string;
+  guest: boolean;
 }) {
   const { config } = useSession();
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft({ ...draft, [k]: v });
@@ -243,9 +245,18 @@ function Editor({ draft, setDraft, onPublish, publishing, hostName }: {
               <span key={t.n} className="tab rounded border-2 border-ink px-2 py-1 text-[13px]">{t.n}: {money(t.cents)}</span>
             ))}
           </div>
-          <button className="btn btn-ink-signal" disabled={!valid || publishing} onClick={onPublish}>
-            {publishing ? "Publishing" : "Publish quest"}
-          </button>
+          {guest ? (
+            <AccountForm
+              title="Create your account to publish"
+              blurb="Your friends see who's hosting, and PayPal pays you back to this account."
+              submitLabel="Create account and publish"
+              onDone={() => valid && onPublish()}
+            />
+          ) : (
+            <button className="btn btn-ink-signal" disabled={!valid || publishing} onClick={onPublish}>
+              {publishing ? "Publishing" : "Publish quest"}
+            </button>
+          )}
           {upfront && upfrontCents > 0 && (
             <p className="text-[13px] text-muted">Everyone pays in {money(upfrontCents)} before you book it. Show the receipt and you&apos;re paid back straight away.</p>
           )}

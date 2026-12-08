@@ -182,7 +182,7 @@ export function Scout() {
                   <p className="rounded-[16px_16px_16px_4px] bg-paper px-4 py-3 text-[15px] leading-relaxed">
                     {user ? `Hey ${user.name}! ` : "Hey! "}Tell me what you feel like doing and your budget. I'll find a quest, tell you who's going, and set up the hold. Nothing is charged unless it runs.
                   </p>
-                  {!user && <p className="text-[14px] text-muted">Pick who you are in the top right first.</p>}
+                  {!user && <p className="text-[14px] text-muted">One moment....</p>}
                 </div>
               )}
               {turns.map((t, i) =>
@@ -233,7 +233,7 @@ export function Scout() {
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 maxLength={500}
-                placeholder={user ? "Ask for plans, or say which one to hold" : "Pick who you are first"}
+                placeholder={user ? "Ask for plans, or say which one to hold" : "One moment..."}
                 disabled={!user}
               />
               <button className="btn btn-ink" type="submit" disabled={busy || !text.trim() || !user}>Send</button>

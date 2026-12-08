@@ -1,20 +1,18 @@
 """Lightweight sign-in. People sign in with name and email and stay that one person.
 
-Switching between the sample people only works in admin mode: the server hands out an admin key
-for the passcode in ADMIN_PASSCODE, and every persona switch or demo control must carry it.
+Switching between the sample people only works in admin mode: a hidden toggle asks the server for an
+admin key, which it only hands out while ADMIN_MODE is on, and every persona switch or demo control
+must carry it.
 
 Tokens are HS256 JWTs signed with APP_SECRET.
 """
 
 from __future__ import annotations
 
-import hmac
-import time
-from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
 
 import jwt
-from fastapi import Depends, Header, HTTPException, Request
+from fastapi import Depends, Header, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -85,7 +83,22 @@ def require_user(authorization: str | None = Header(default=None), db: Session =
     return user
 
 
-def get_or_create_user(db: Session, name: str, email: str) -> User:
+GUEST_NAME = "Adventurer"
+
+
+def create_guest(db: Session) -> User:
+    """A first-time visitor. Real enough to chat and draft quests, not enough to pay or host."""
+    count = db.query(User).count()
+    u = User(name=GUEST_NAME, email="", color=COLORS[count % len(COLORS)], is_guest=True)
+    db.add(u)
+    db.flush()
+    u.email = f"{u.id}@guest.sidequest"  # unique placeholder until they create an account
+    db.flush()
+    return u
+
+
+def get_or_create_user(db: Session, name: str, email: str, guest: User | None = None) -> User:
+    """Sign in by email. A guest creating a new account keeps their id, so their chats come along."""
     email = email.strip().lower()
     u = db.scalar(select(User).where(User.email == email))
     if u and u.is_demo:
@@ -93,36 +106,37 @@ def get_or_create_user(db: Session, name: str, email: str) -> User:
         raise HTTPException(403, "That email belongs to a sample account. Use your own email.")
     if u:
         return u
+    clean = name.strip()[:80] or email.split("@")[0]
+    if guest is not None and guest.is_guest:
+        guest.name, guest.email, guest.is_guest = clean, email, False
+        db.flush()
+        return guest
     count = db.query(User).count()
-    u = User(name=name.strip()[:80] or email.split("@")[0], email=email, color=COLORS[count % len(COLORS)])
+    u = User(name=clean, email=email, color=COLORS[count % len(COLORS)])
     db.add(u)
     db.flush()
     return u
 
 
+def require_account(user: User = Depends(require_user)) -> User:
+    """For anything that moves money or is shown to other people."""
+    if user.is_guest:
+        raise HTTPException(403, "Create an account first. It only takes your name and email.")
+    return user
+
+
 # --- Admin mode -------------------------------------------------------------------------
 
 ADMIN_KEY_HOURS = 12
-_failures: dict[str, deque] = defaultdict(deque)
 
 
 def admin_mode_available() -> bool:
-    return settings.demo_mode and bool(settings.admin_passcode)
+    return settings.demo_mode and settings.admin_mode
 
 
-def issue_admin_key(passcode: str, request: Request) -> str:
+def issue_admin_key() -> str:
     if not admin_mode_available():
         raise HTTPException(403, "Admin mode is turned off on this server.")
-    ip = request.client.host if request.client else "?"
-    now = time.monotonic()
-    recent = _failures[ip]
-    while recent and now - recent[0] > 600:
-        recent.popleft()
-    if len(recent) >= 5:
-        raise HTTPException(429, "Too many wrong passcodes. Try again in a few minutes.")
-    if not hmac.compare_digest(passcode.encode(), settings.admin_passcode.encode()):
-        recent.append(now)
-        raise HTTPException(403, "Wrong passcode.")
     payload = {"adm": True, "exp": datetime.now(timezone.utc) + timedelta(hours=ADMIN_KEY_HOURS)}
     return jwt.encode(payload, settings.app_secret, algorithm="HS256")
 

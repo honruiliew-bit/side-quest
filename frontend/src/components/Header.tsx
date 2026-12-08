@@ -60,23 +60,16 @@ export function Header() {
 
 /** Who you are. Switching between the sample people only happens in admin mode. */
 function AccountMenu() {
-  const { user, personas, adminMode, enterAdminMode, exitAdminMode, signInAs, signIn, signOut, config, toast } = useSession();
+  const { user, personas, adminMode, exitAdminMode, signInAs, signIn, signOut, toast } = useSession();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [askPasscode, setAskPasscode] = useState(false);
-  const [passcode, setPasscode] = useState("");
-  const [unlocking, setUnlocking] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!open) {
-      setAskPasscode(false);
-      setPasscode("");
-      return;
-    }
+    if (!open) return;
     const onDown = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
@@ -112,10 +105,9 @@ function AccountMenu() {
         {user ? <Avatar user={user} size={34} /> : <span className="h-[34px] w-[34px] rounded-full border-2 border-dashed border-stock/50" />}
         <span className="text-left leading-tight">
           <span className="block text-[11px] text-stock/70">
-            {user ? "Signed in as" : "Not signed in"}
-            {adminMode && <span className="ml-1 font-semibold text-signal">· Admin mode</span>}
+            {!user || user.is_guest ? "Welcome" : "Signed in as"}
           </span>
-          <span className="block font-semibold">{user?.name ?? "Sign in"}</span>
+          <span className="block font-semibold">{user?.name ?? "Adventurer"}</span>
         </span>
         <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" className={`transition-transform duration-150 ${open ? "rotate-180" : ""}`}>
           <path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="2" />
@@ -202,7 +194,7 @@ function AccountMenu() {
                 Turn off admin mode
               </button>
             </>
-          ) : user ? (
+          ) : user && !user.is_guest ? (
             <>
               <p className="px-1 text-[13px] text-muted">Signed in as</p>
               <p className="flex items-center gap-2 px-1 pb-2 pt-1 text-[16px] font-semibold">
@@ -226,53 +218,14 @@ function AccountMenu() {
                 }
               }}
             >
-              <p className="px-1 text-[14px] font-semibold">Sign in</p>
+              <p className="px-1 text-[14px] font-semibold">Welcome, Adventurer</p>
+              <p className="px-1 pb-1 text-[13px] text-muted">Look around as much as you like. You only need an account to hold a spot or host a quest.</p>
               <label className="sr-only" htmlFor="si-name">Name</label>
               <input id="si-name" className="field" placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} required autoComplete="name" />
               <label className="sr-only" htmlFor="si-email">Email</label>
               <input id="si-email" className="field" type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
-              <button className="btn btn-ink btn-sm" type="submit">Sign in</button>
+              <button className="btn btn-ink btn-sm" type="submit">Create account or sign in</button>
             </form>
-          )}
-          {!adminMode && config?.admin_mode_available && (
-            <>
-              <hr className="my-3 border-rule" />
-              <button
-                type="button"
-                role="switch"
-                aria-checked={false}
-                onClick={() => setAskPasscode((a) => !a)}
-                className="flex w-full items-center justify-between rounded px-1 py-1 text-[13px] font-semibold"
-              >
-                Admin mode
-                <span aria-hidden="true" className="relative inline-block h-5 w-9 rounded-full border-2 border-ink bg-paper">
-                  <span className={`absolute top-[1px] h-3 w-3 rounded-full bg-ink transition-[left] ${askPasscode ? "left-[17px]" : "left-[2px]"}`} />
-                </span>
-              </button>
-              {askPasscode && (
-                <form
-                  className="mt-2 flex gap-2"
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    setUnlocking(true);
-                    try {
-                      await enterAdminMode(passcode);
-                      setPasscode("");
-                      toast("Admin mode is on. You can switch between people now.");
-                    } catch (err) {
-                      toast(err instanceof Error ? err.message : "Couldn't turn on admin mode.", "error");
-                    } finally {
-                      setUnlocking(false);
-                    }
-                  }}
-                >
-                  <label className="sr-only" htmlFor="admin-pass">Admin passcode</label>
-                  <input id="admin-pass" className="field min-w-0 flex-1" type="password" placeholder="Passcode" value={passcode}
-                         onChange={(e) => setPasscode(e.target.value)} required autoFocus autoComplete="current-password" />
-                  <button className="btn btn-ink btn-sm" type="submit" disabled={unlocking}>{unlocking ? "..." : "Turn on"}</button>
-                </form>
-              )}
-            </>
           )}
         </div>
       )}

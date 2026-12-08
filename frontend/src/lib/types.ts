@@ -1,4 +1,4 @@
-export type UserLite = { id: string; name: string; initials: string; color: string; persona: string | null; is_admin?: boolean };
+export type UserLite = { id: string; name: string; initials: string; color: string; persona: string | null; is_admin?: boolean; is_guest?: boolean };
 
 export type MemberStatus =
   | "pending"

@@ -167,6 +167,8 @@ def _check_joinable(quest: Quest, user: User) -> None:
 
 def start_hold(db: Session, quest: Quest, user: User) -> tuple[Membership, str, str | None]:
     """Create a PayPal order (intent AUTHORIZE) at the max price. Returns (membership, order_id, approve_url)."""
+    if user.is_guest:
+        raise QuestError("Create an account to hold your spot. It only takes your name and email.", 403)
     _check_joinable(quest, user)
     for m in quest.memberships:
         if m.user_id == user.id and m.status == "pending":

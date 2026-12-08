@@ -52,6 +52,8 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(200), unique=True, index=True)
     color: Mapped[str] = mapped_column(String(9), default="#FFC93C")
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    # A first-time visitor ("Adventurer"). Can browse, chat and draft; must create an account to pay or host.
+    is_guest: Mapped[bool | None] = mapped_column(Boolean, nullable=True, default=False)
     persona: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
     # Sidequest staff. Admins mediate reports, audit payments and set fees.
     is_admin: Mapped[bool | None] = mapped_column(Boolean, nullable=True, default=False)

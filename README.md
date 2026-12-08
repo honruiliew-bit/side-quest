@@ -55,7 +55,7 @@ The last screen offers **See how disputes are handled**, which switches you to K
 The sandbox buyer login is shown in step 1. The **money log** on the quest page lists every hold, charge, refund and payout. PayPal API names and object IDs are staff-only: switch to Kai to see them.
 
 Then try:
-- **My money** as Honrui (turn on admin mode in the account menu, top right, and switch to Honrui): the host desk. Press **Nudge** on Glenn, or **Edit with Claude** and **Nudge the oldest invoice**.
+- **My money** as Honrui (turn on admin mode with five quick clicks on the footer tagline, then switch to Honrui from the menu at the top right): the host desk. Press **Nudge** on Glenn, or **Edit with Claude** and **Nudge the oldest invoice**.
 - **Scout**, the assistant in the bottom-right corner: ask for "something under $90 this weekend" and it can hold your spot.
 - **Admin** as Kai (bottom of the person menu): decide the open kayak report (the host got $100 back from the outfitter, so split it: $20 each), look at the PayPal dispute on a trip whose host was already paid, and change the fees.
 

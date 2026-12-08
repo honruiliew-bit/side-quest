@@ -28,9 +28,10 @@ services:
         sync: false
       - key: DEMO_MODE
         value: "1"
-      # Admin mode: the passcode that lets someone switch between the sample people. Unset = off.
-      - key: ADMIN_PASSCODE
-        sync: false
+      # Hidden admin toggle (switch people, tour, demo controls). No passcode, so set it to 1 only
+      # while presenting and back to 0 afterwards.
+      - key: ADMIN_MODE
+        value: "0"
       - key: PAYPAL_CLIENT_ID
         sync: false
       - key: PAYPAL_CLIENT_SECRET

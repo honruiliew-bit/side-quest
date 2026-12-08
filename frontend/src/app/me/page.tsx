@@ -117,7 +117,7 @@ export default function MyMoney() {
       </section>
 
       <main className="mx-auto flex max-w-page flex-col gap-12 px-4 pt-12 sm:px-10">
-        {!user && <p className="text-[17px]">Pick who you are in the top right to see your money.</p>}
+        {!user && <p className="text-[17px]">One moment...</p>}
         {user && me && me.questions.length > 0 && (
           <section className="flex flex-col gap-2" aria-labelledby="questions-h">
             <h2 id="questions-h" className="h2">Sidequest has a question</h2>

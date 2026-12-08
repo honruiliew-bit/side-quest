@@ -16,7 +16,7 @@ os.environ.update({
     "BOOKING_FEE_FIXED_CENTS": "0",
     "ANTHROPIC_API_KEY": "",
     "DEMO_MODE": "1",
-    "ADMIN_PASSCODE": "letmein",
+    "ADMIN_MODE": "1",
     "SEED_ON_START": "1",
     "SCHEDULER_SECONDS": "3600",
     "CRON_SECRET": "tick",
@@ -34,7 +34,7 @@ from main import app  # noqa: E402
 def client():
     with TestClient(app) as c:
         # Persona switching and demo controls need admin mode; these tests run with it on.
-        c.headers["X-Admin-Key"] = c.post("/auth/admin", json={"passcode": "letmein"}).json()["admin_key"]
+        c.headers["X-Admin-Key"] = c.post("/auth/admin").json()["admin_key"]
         yield c
 
 

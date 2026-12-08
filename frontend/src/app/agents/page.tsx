@@ -176,7 +176,7 @@ function TryIt() {
           <form className="flex gap-2 border-t-2 border-ink p-3" onSubmit={(e) => { e.preventDefault(); send(text); }}>
             <label htmlFor="ask-assistant" className="sr-only">Message your assistant</label>
             <input id="ask-assistant" className="field" value={text} onChange={(e) => setText(e.target.value)} maxLength={500}
-              placeholder={user ? "Ask for plans, or say which one to hold" : "Pick who you are in the top right first"} disabled={!user} />
+              placeholder={user ? "Ask for plans, or say which one to hold" : "One moment..."} disabled={!user} />
             <button className="btn btn-ink" type="submit" disabled={busy || !text.trim() || !user}>Send</button>
           </form>
         </div>
