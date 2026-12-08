@@ -43,14 +43,14 @@ export function QuestCover({ q, size = "card", status }: { q: CoverQuest; size?:
         >
           {dest}
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        {from && from !== dest && (
+          <span className={`-mt-2 flex min-w-0 items-center gap-2 font-semibold ${wide ? "text-[16px]" : "text-[13px]"}`}>
+            <span aria-hidden="true" className="inline-block h-[9px] w-[9px] shrink-0 rounded-full border-2 border-current" />
+            <span className="truncate">from {from}</span>
+          </span>
+        )}
+        <div className="self-start">
           <Board text={boardDate(q.starts_at, q.tz)} size="sm" label={boardDate(q.starts_at, q.tz)} />
-          {from && from !== dest && (
-            <span className={`flex min-w-0 items-center gap-2 font-semibold ${wide ? "text-[16px]" : "text-[13px]"}`}>
-              <span aria-hidden="true" className="inline-block h-[9px] w-[9px] shrink-0 rounded-full border-2 border-current" />
-              <span className="truncate">from {from}</span>
-            </span>
-          )}
         </div>
       </div>
     </div>
