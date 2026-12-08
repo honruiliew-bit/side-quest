@@ -58,7 +58,11 @@ export default function JoinPage({ params }: { params: { id: string } }) {
   const lowest = q.price_table[q.price_table.length - 1]?.cents ?? q.lowest_cents;
   const hours = q.ends_at ? Math.round((new Date(q.ends_at).getTime() - new Date(q.starts_at).getTime()) / 3600000) : null;
   const covered = q.cost_lines;
-  const payOwn = q.itinerary.filter((s) => /pay your own/i.test(s.detail));
+  const sameDay = !q.ends_at || dayLong(q.ends_at, q.tz) === dayLong(q.starts_at, q.tz);
+  // "Dinner in the Village, pay your own" is listed as "Dinner in the Village"; a bare "Pay your own" uses the stop's title.
+  const payOwn = q.itinerary
+    .filter((s) => /pay your own/i.test(s.detail))
+    .map((s) => s.detail.replace(/[,.;]?\s*pay your own\.?/i, "").trim() || s.title);
   const people = q.seats.flatMap((s) => (s.member ? [s.member] : []));
   const empty = Math.max(0, q.min_people - people.length);
   const done = () => router.push(`/q/${q.id}`);
@@ -77,8 +81,11 @@ export default function JoinPage({ params }: { params: { id: string } }) {
           <h1 id="join-title" className="display max-w-[22ch] text-[40px] sm:text-[60px]">{q.title}</h1>
           <p className="tab text-[16px] font-semibold">
             {q.area}. {dayLong(q.starts_at, q.tz)}, {clock(q.starts_at, q.tz)}
-            {q.ends_at ? ` to ${clock(q.ends_at, q.tz)}` : ""}
-            {hours ? `, about ${hours} hours` : ""}.
+            {q.ends_at
+              ? sameDay
+                ? ` to ${clock(q.ends_at, q.tz)}${hours ? `, about ${hours} hours` : ""}`
+                : ` to ${dayLong(q.ends_at, q.tz)}, ${clock(q.ends_at, q.tz)}`
+              : ""}.
           </p>
         </header>
 
@@ -187,7 +194,7 @@ export default function JoinPage({ params }: { params: { id: string } }) {
               </ul>
               <p className="pt-2 text-[15px]">
                 <span className="font-bold">You pay for yourself: </span>
-                <span className="text-muted">{payOwn.length ? payOwn.map((s) => s.title).join(", ") : "nothing else. Everything on the plan is in your share."}</span>
+                <span className="text-muted">{payOwn.length ? payOwn.join(", ") : "nothing else. Everything on the plan is in your share."}</span>
               </p>
             </section>
 
