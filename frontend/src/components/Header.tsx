@@ -15,7 +15,7 @@ const NAV = [
 
 export function Header() {
   const path = usePathname();
-  const { config, user } = useSession();
+  const { user } = useSession();
   const nav = user?.is_admin ? [...NAV, { href: "/admin", label: "Admin" }] : NAV;
   return (
     <header className="bg-ink text-stock">
@@ -43,14 +43,6 @@ export function Header() {
           })}
         </nav>
         <div className="flex items-center gap-3">
-          {config && (
-            <span
-              className="hidden rounded-full border border-stock/30 px-3 py-1 text-[12px] font-semibold md:inline-flex"
-              title={config.paypal_mode === "sandbox" ? "Real calls to the PayPal sandbox" : "PayPal calls are simulated"}
-            >
-              {config.paypal_mode === "sandbox" ? "PayPal sandbox" : "Mock PayPal"}
-            </span>
-          )}
           <AccountMenu />
         </div>
       </div>
