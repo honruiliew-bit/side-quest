@@ -123,8 +123,9 @@ export default function Home() {
                 {BUDGET.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
               </select>
             </label>
-            <div className="p-2">
-              <button type="submit" className="btn btn-ink h-full w-full rounded-full px-6 sm:w-auto" aria-label="Search quests">
+            <div className="flex items-center p-2 sm:pr-3">
+              {/* .btn sets its own corner radius, so the circle needs ! to win. */}
+              <button type="submit" className="btn btn-ink w-full !rounded-full sm:!h-12 sm:!min-h-0 sm:!w-12 sm:!p-0" aria-label="Search quests">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden="true">
                   <circle cx="10.5" cy="10.5" r="6.5" /><path d="m20 20-4.8-4.8" />
                 </svg>
