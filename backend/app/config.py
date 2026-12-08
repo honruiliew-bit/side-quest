@@ -27,9 +27,10 @@ class Settings:
     )
     cron_secret: str = os.getenv("CRON_SECRET", "")
     demo_mode: bool = _bool("DEMO_MODE", True)
-    # Admin mode: a hidden toggle for switching between the sample people and the demo controls.
-    # There's no passcode, so this is the only lock: turn it on for a presentation, off afterwards.
-    admin_mode: bool = _bool("ADMIN_MODE", False)
+    # Admin mode: a hidden toggle in the footer for switching between the sample people and the demo
+    # controls. On by default, with no passcode: anyone who finds the toggle can use it. ADMIN_MODE=0
+    # locks it on the server.
+    admin_mode: bool = _bool("ADMIN_MODE", True)
     seed_on_start: bool = _bool("SEED_ON_START", True)
     scheduler_seconds: int = int(os.getenv("SCHEDULER_SECONDS", "20"))
 
