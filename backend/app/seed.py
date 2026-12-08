@@ -443,6 +443,12 @@ def aware_dt(dt: datetime) -> datetime:
     return dt if dt.tzinfo else dt.replace(tzinfo=TZ)
 
 
+def has_old_sample_trips(db: Session) -> bool:
+    """The finished trips before Hack Princeton, Thanksgiving dinner and the Catskills ski trip."""
+    codes = set(db.scalars(select(Quest.line_code).where(Quest.tour.isnot(True))))
+    return bool(codes & {"RI", "MT", "CK"}) and not codes & {"SK", "TG", "HK"}
+
+
 def seed_if_empty(db: Session) -> bool:
     if db.scalar(select(Quest.id).limit(1)):
         p = ensure_personas(db)

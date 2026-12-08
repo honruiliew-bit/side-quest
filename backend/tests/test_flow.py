@@ -16,7 +16,6 @@ os.environ.update({
     "BOOKING_FEE_FIXED_CENTS": "0",
     "ANTHROPIC_API_KEY": "",
     "DEMO_MODE": "1",
-    "ADMIN_MODE": "1",
     "SEED_ON_START": "1",
     "SCHEDULER_SECONDS": "3600",
     "CRON_SECRET": "tick",

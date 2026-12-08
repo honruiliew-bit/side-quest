@@ -16,7 +16,6 @@ os.environ.update({
     "DEMO_RESET_HOUR": "-1",  # never reset mid-test; test_admin covers the reset itself
     "ANTHROPIC_API_KEY": "",
     "DEMO_MODE": "1",
-    "ADMIN_MODE": "1",
     "SEED_ON_START": "1",
     "SCHEDULER_SECONDS": "3600",
 })
@@ -286,3 +285,19 @@ def test_nightly_demo_reset(client, monkeypatch):
     fees = client.get("/admin/fees", headers=login(client, "kai")).json()
     assert fees["current"]["booking_bps"] == 600
     assert client.get("/config").json()["demo_reset"] == "4:00 am ET"  # shown on the admin page
+
+
+def test_old_sample_trips_are_replaced_once():
+    from app.db import session_scope
+    from app.models import Quest
+    from app.seed import has_old_sample_trips
+
+    with session_scope() as db:
+        assert has_old_sample_trips(db) is False  # current trips: nothing to replace
+        sk = db.query(Quest).filter(Quest.line_code == "SK").first()
+        sk.line_code = "RI"
+        for code, old in (("TG", "MT"), ("HK", "CK")):
+            db.query(Quest).filter(Quest.line_code == code).first().line_code = old
+        db.flush()
+        assert has_old_sample_trips(db) is True
+        db.rollback()

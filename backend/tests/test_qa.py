@@ -28,7 +28,6 @@ os.environ.update({
     "BOOKING_FEE_FIXED_CENTS": "0",
     "ANTHROPIC_API_KEY": "",
     "DEMO_MODE": "1",
-    "ADMIN_MODE": "1",
     "SEED_ON_START": "1",
     "SCHEDULER_SECONDS": "3600",
     "CHAT_PER_MINUTE": "3",
@@ -522,12 +521,12 @@ def test_adventurer_browses_and_chats_but_needs_an_account_to_pay(client):
     assert plain.post("/auth/signin", json={"name": "x", "email": f"{g['user']['id']}@guest.sidequest"}).status_code == 422
 
 
-def test_admin_toggle_is_refused_when_admin_mode_is_off(client, monkeypatch):
+def test_admin_toggle_is_refused_when_demo_mode_is_off(client, monkeypatch):
     from dataclasses import replace
 
     from app import auth
 
-    monkeypatch.setattr(auth, "settings", replace(auth.settings, admin_mode=False))
+    monkeypatch.setattr(auth, "settings", replace(auth.settings, demo_mode=False))
     assert client.post("/auth/admin").status_code == 403
     # Even a key handed out earlier stops working once it's switched off.
     assert client.post("/auth/demo", json={"persona": "kai"}).status_code == 403

@@ -1,7 +1,7 @@
 """Lightweight sign-in. People sign in with name and email and stay that one person.
 
 Switching between the sample people only works in admin mode: a hidden toggle asks the server for an
-admin key, which it only hands out while ADMIN_MODE is on, and every persona switch or demo control
+admin key, which it hands out whenever DEMO_MODE is on, and every persona switch or demo control
 must carry it.
 
 Tokens are HS256 JWTs signed with APP_SECRET.
@@ -131,7 +131,8 @@ ADMIN_KEY_HOURS = 12
 
 
 def admin_mode_available() -> bool:
-    return settings.demo_mode and settings.admin_mode
+    # No server setting: the hidden footer toggle is the only gate. DEMO_MODE=0 turns it all off.
+    return settings.demo_mode
 
 
 def issue_admin_key() -> str:
