@@ -1,6 +1,7 @@
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
 
 const TOKEN_KEY = "sidequest.token";
+const ADMIN_KEY = "sidequest.adminKey";
 
 export function getToken(): string | null {
   try {
@@ -19,6 +20,24 @@ export function setToken(token: string | null) {
   }
 }
 
+/** Admin mode: the server's key for switching people and the demo controls. */
+export function getAdminKey(): string | null {
+  try {
+    return typeof window === "undefined" ? null : window.localStorage.getItem(ADMIN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setAdminKey(key: string | null) {
+  try {
+    if (key) window.localStorage.setItem(ADMIN_KEY, key);
+    else window.localStorage.removeItem(ADMIN_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
 export class ApiError extends Error {
   status: number;
   constructor(message: string, status: number) {
@@ -31,6 +50,8 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
   const headers: Record<string, string> = { Accept: "application/json" };
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
+  const adminKey = getAdminKey();
+  if (adminKey) headers["X-Admin-Key"] = adminKey;
   let body = init.body;
   if (init.json !== undefined) {
     headers["Content-Type"] = "application/json";

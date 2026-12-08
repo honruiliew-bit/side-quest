@@ -28,6 +28,9 @@ services:
         sync: false
       - key: DEMO_MODE
         value: "1"
+      # Admin mode: the passcode that lets someone switch between the sample people. Unset = off.
+      - key: ADMIN_PASSCODE
+        sync: false
       - key: PAYPAL_CLIENT_ID
         sync: false
       - key: PAYPAL_CLIENT_SECRET

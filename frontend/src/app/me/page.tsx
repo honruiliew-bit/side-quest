@@ -33,7 +33,7 @@ const STATE: Record<string, { chip: string; text: (m: Membership) => string }> =
 };
 
 export default function MyMoney() {
-  const { user, ready, toast, config, signInAs } = useSession();
+  const { user, ready, toast, config, adminMode, signInAs } = useSession();
   const wide = useWide();
   const [me, setMe] = useState<Me | null>(null);
   const [books, setBooks] = useState<Books | null>(null);
@@ -208,10 +208,10 @@ export default function MyMoney() {
             ) : (
               <LedgerGrid rows={ledger} paypalMode={config?.paypal_mode ?? "mock"} showQuest fileName={`sidequest-${user.name.toLowerCase()}`} staff={!!user.is_admin} />
             )}
-            {config?.demo_mode && (
+            {adminMode && (
               <div className="panel flex flex-wrap items-center justify-between gap-4 p-5">
                 <span className="text-[15px]">Hosts get a desk with every payment, who still owes them, and Claude to chase it.</span>
-                <button className="btn btn-ink" onClick={() => signInAs("hon")}>See Hon's host desk</button>
+                <button className="btn btn-ink" onClick={() => signInAs("hon")}>See Honrui's host desk</button>
               </div>
             )}
           </section>

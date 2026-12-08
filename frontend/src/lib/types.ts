@@ -183,6 +183,7 @@ export type AppConfig = {
   paypal_client_id: string | null;
   currency: string;
   demo_mode: boolean;
+  admin_mode_available: boolean;
   ai: "claude" | "offline";
   model: string | null;
   mcp_url: string;

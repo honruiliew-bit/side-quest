@@ -28,6 +28,7 @@ os.environ.update({
     "BOOKING_FEE_FIXED_CENTS": "0",
     "ANTHROPIC_API_KEY": "",
     "DEMO_MODE": "1",
+    "ADMIN_PASSCODE": "letmein",
     "SEED_ON_START": "1",
     "SCHEDULER_SECONDS": "3600",
     "CHAT_PER_MINUTE": "3",
@@ -43,6 +44,8 @@ from main import app  # noqa: E402
 @pytest.fixture(scope="module")
 def client():
     with TestClient(app) as c:
+        # Persona switching and demo controls need admin mode; these tests run with it on.
+        c.headers["X-Admin-Key"] = c.post("/auth/admin", json={"passcode": "letmein"}).json()["admin_key"]
         yield c
 
 
@@ -96,7 +99,7 @@ def test_hold_is_not_placed_on_a_closed_quest(client):
     assert r.status_code == 409
     q = client.get(f"/quests/{qid}").json()
     assert q["status"] == "cancelled"
-    assert not any(e["kind"] == "hold" and e["user"]["name"] == "Leo" for e in q["ledger"])
+    assert not any(e["kind"] == "hold" and e["user"]["name"] == "Glenn" for e in q["ledger"])
 
 
 def test_session_survives_demo_reset(client):
@@ -158,7 +161,7 @@ def test_payout_releases_itself_after_the_trip_unless_paused(client):
     # A member who paid reports a problem. That pauses the payout.
     maya = login(client, "maya")
     d = client.post(f"/quests/{qid}/problem", json={"reason": "The van never showed up"}, headers=maya).json()
-    assert d["payout"]["paused_reason"].startswith("Maya")
+    assert d["payout"]["paused_reason"].startswith("Jessie")
     # Someone who didn't pay can't pause it.
     assert client.post(f"/quests/{qid}/problem", json={"reason": "spite"}, headers=login(client, "noor")).status_code == 403
     with session_scope() as db:
@@ -218,7 +221,7 @@ def test_books_show_hosts_everything_and_members_only_their_own(client):
     dev_headers = login(client, "dev")
     dev_id = client.get("/me", headers=dev_headers).json()["user"]["id"]
     dev = client.get("/me/ledger", headers=dev_headers).json()
-    assert dev, "dev joined seeded quests, so he has entries"
+    assert dev, "dev joined seeded quests, so they have entries"
     assert all(r["user"]["id"] == dev_id for r in dev if r["quest"]["role"] == "member")
     assert client.get("/me/ledger").status_code == 401
 
@@ -230,23 +233,23 @@ def test_host_desk_tracks_who_still_owes(client):
     titles = {q["title"] for q in books["quests"]}
     assert {"Montauk sunrise surf lesson", "Catskills fire tower hike"} <= titles
     open_dues = [d for d in books["dues"] if d["status"] == "Open"]
-    assert {d["person"] for d in open_dues} == {"Leo", "Sam", "Theo"}
+    assert {d["person"] for d in open_dues} == {"Glenn", "Sam", "Karthik"}
     assert all(d["source"] == "Simulated" for d in books["dues"])
     assert any(r["event"] == "Invoice paid" for r in books["ledger"])
 
     # Members only see their own invoices.
     leo = client.get("/me/books", headers=login(client, "leo")).json()
-    assert {d["person"] for d in leo["dues"]} == {"Leo"} and leo["hosting"] is False
+    assert {d["person"] for d in leo["dues"]} == {"Glenn"} and leo["hosting"] is False
 
-    leo_due = next(d for d in open_dues if d["person"] == "Leo")
-    note = {"subject": "Montauk gas", "note": "Hey Leo, just a heads-up on the $11 for gas."}
+    leo_due = next(d for d in open_dues if d["person"] == "Glenn")
+    note = {"subject": "Montauk gas", "note": "Hey Glenn, just a heads-up on the $11 for gas."}
     assert client.post(f"/invoices/{leo_due['id']}/remind", json=note, headers=login(client, "leo")).status_code == 403
     r = client.post(f"/invoices/{leo_due['id']}/remind", json=note, headers=hon)
     assert r.status_code == 200 and r.json()["reminders"] == 1
     again = client.post(f"/invoices/{leo_due['id']}/remind", json=note, headers=hon)
     assert again.status_code == 400 and "12 hours" in again.json()["detail"]
 
-    theo_due = next(d for d in open_dues if d["person"] == "Theo")
+    theo_due = next(d for d in open_dues if d["person"] == "Karthik")
     assert theo_due["reminders"] == 2 and theo_due["can_remind"] is True
 
 
@@ -358,9 +361,9 @@ def test_standby_can_turn_down_a_seat_and_the_host_gets_a_new_choice(client):
     d = client.post(f"/proposals/{swap['id']}/seat", json={"accept": False}, headers=login(client, standby["persona"])).json()
     assert next(p for p in d["proposals"] if p["id"] == swap["id"])["status"] == "declined"
     assert any(e["kind"] == "release" and e["user"]["name"] == standby["name"] for e in d["ledger"])
-    # Nobody else is on standby, so the host now decides on a plain refund for Dev.
+    # Nobody else is on standby, so the host now decides on a plain refund for Jerome.
     fresh = [p for p in d["proposals"] if p["status"] == "pending"]
-    assert fresh and fresh[0]["title"] == "Refund Dev"
+    assert fresh and fresh[0]["title"] == "Refund Jerome"
     assert not any(e["kind"] == "refund" for e in d["ledger"])
 
 
@@ -406,7 +409,7 @@ def test_host_claims_back_what_a_receipt_proves_and_the_rest_waits(client):
     # Nothing to claim without a receipt, and only the host can claim.
     assert client.post(f"/quests/{qid}/claim", headers=hon).status_code == 400
     assert client.post(f"/quests/{qid}/claim", headers=login(client, "maya")).status_code == 403
-    # Hon rented the van for $200. The group only paid in $180 for it, so $180 comes back now.
+    # Honrui rented the van for $200. The group only paid in $180 for it, so $180 comes back now.
     png = base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"van rental receipt").decode()
     r = client.post(f"/quests/{qid}/receipts", headers=hon, json={
         "filename": "van.png", "media_type": "image/png", "data_base64": png,
@@ -475,3 +478,22 @@ def test_tour_claim_then_gas_receipt_still_settles_with_invoices(client):
     assert any(e["kind"] == "invoice" for e in d["ledger"])
     d = client.post(f"/demo/quests/{qid}/payout", headers=hon).json()
     assert d["status"] == "completed"
+
+
+def test_switching_people_and_demo_controls_need_admin_mode(client):
+    from fastapi.testclient import TestClient
+
+    from main import app
+
+    plain = TestClient(app)  # same server, no admin key
+    assert plain.get("/config").json()["admin_mode_available"] is True
+    assert plain.post("/auth/demo", json={"persona": "kai"}).status_code == 403
+    assert plain.get("/personas").status_code == 403
+    assert plain.post("/demo/tour").status_code == 403
+    assert plain.post("/demo/reset").status_code == 403
+    assert plain.post("/auth/demo", json={"persona": "kai"}, headers={"X-Admin-Key": "forged"}).status_code == 403
+    assert plain.post("/auth/admin", json={"passcode": "nope"}).status_code == 403
+    # The sample people can't be claimed by typing their email, least of all Kai the admin.
+    assert plain.post("/auth/signin", json={"name": "Me", "email": "kai@sidequest.demo"}).status_code == 403
+    me = plain.post("/auth/signin", json={"name": "Real Person", "email": "real@example.com"}).json()
+    assert me["user"]["is_admin"] is False

@@ -5,14 +5,14 @@ import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import type { QuestDetail } from "@/lib/types";
 
-/** Judges can't recruit five friends. This adds simulated people and moves the clock. */
+/** Admin mode only: adds simulated people and moves the clock, for trying a quest without five friends. */
 export function DemoDock({ q, onChange }: { q: QuestDetail; onChange: (q: QuestDetail) => void }) {
-  const { config, toast } = useSession();
+  const { adminMode, toast } = useSession();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const open_ = q.status === "open" || q.status === "on";
   // Only useful while people can still join. The guided tour hides it too, since the tour has its own buttons.
-  if (!config?.demo_mode || !open_) return null;
+  if (!adminMode || !open_) return null;
   const toMin = Math.max(1, q.min_people - q.headcount);
 
   const run = async (key: string, path: string, json: unknown, done: string) => {

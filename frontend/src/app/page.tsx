@@ -11,7 +11,7 @@ import { useSession } from "@/lib/session";
 import type { QuestCard } from "@/lib/types";
 
 export default function Home() {
-  const { ready, toast, config, signInAs } = useSession();
+  const { ready, toast, adminMode, signInAs } = useSession();
   const router = useRouter();
   const [quests, setQuests] = useState<QuestCard[] | null>(null);
   const [starting, setStarting] = useState(false);
@@ -59,13 +59,13 @@ export default function Home() {
               </p>
               <div className="flex flex-wrap gap-3">
                 <Link href="/new" className="btn btn-ink">Start a quest</Link>
-                {config?.demo_mode && (
+                {adminMode && (
                   <button className="btn btn-ghost" onClick={startTour} disabled={starting}>
                     {starting ? "Setting up your quest" : "Take the 2-minute tour"}
                   </button>
                 )}
               </div>
-              {config?.demo_mode && (
+              {adminMode && (
                 <p className="text-[14px]">Six steps on your own private quest. You play every person, so you don't need friends to try it.</p>
               )}
             </div>

@@ -47,7 +47,7 @@ TOOLS = [
         "input_schema": {
             "type": "object",
             "properties": {
-                "title": {"type": "string", "description": "Short, e.g. Swap Dev for Leo"},
+                "title": {"type": "string", "description": "Short, e.g. Swap Jerome for Glenn"},
                 "rationale": {"type": "string", "description": "One or two plain sentences the host will read"},
                 "actions": {"type": "array", "minItems": 1, "items": {"type": "object", "properties": {
                     "type": {"type": "string", "enum": ["void_hold", "promote", "refund", "invoice"]},

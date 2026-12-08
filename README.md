@@ -43,11 +43,11 @@ Open the [live demo](https://sidequest-web-q5pq.onrender.com) and click **Take t
 
 | Step | You play | What happens on PayPal |
 |---|---|---|
-| 1. Hold your spot | Leo | Approve an $86.36 hold with PayPal's own button. Seat 5 fills and the quest runs. |
-| 2. It's on: lock and charge | Hon, the host | More people join, the share drops to $71.83, and every hold is captured at that split. Sidequest holds the money. |
-| 3. Book the van, claim it back | Hon | Claude checks the van rental receipt and Hon is paid back $180 through PayPal Payouts straight away. |
-| 4. Someone drops out | Dev, Hon, then the standby | Dev tells the group chat he's sick. Claude asks the host, who approves the swap. The person on standby confirms they'll pay before anyone is charged or refunded. |
-| 5. Settle up from a receipt | Hon | Claude reads the gas receipt. Each person gets a PayPal invoice for their share, with the receipt linked. |
+| 1. Hold your spot | Glenn | Approve an $86.36 hold with PayPal's own button. Seat 5 fills and the quest runs. |
+| 2. It's on: lock and charge | Honrui, the host | More people join, the share drops to $71.83, and every hold is captured at that split. Sidequest holds the money. |
+| 3. Book the van, claim it back | Honrui | Claude checks the van rental receipt and Honrui is paid back $180 through PayPal Payouts straight away. |
+| 4. Someone drops out | Jerome, Honrui, then the standby | Jerome tells the group chat they're sick. Claude asks the host, who approves the swap. The person on standby confirms they'll pay before anyone is charged or refunded. |
+| 5. Settle up from a receipt | Honrui | Claude reads the gas receipt. Each person gets a PayPal invoice for their share, with the receipt linked. |
 | 6. The rest goes to the host | anyone | A PayPal payout of whatever wasn't claimed. In real use it waits 24 hours after the trip. |
 
 The last screen offers **See how disputes are handled**, which switches you to Kai, the demo admin, on an open report.
@@ -55,7 +55,7 @@ The last screen offers **See how disputes are handled**, which switches you to K
 The sandbox buyer login is shown in step 1. The **money log** on the quest page lists every hold, charge, refund and payout. PayPal API names and object IDs are staff-only: switch to Kai to see them.
 
 Then try:
-- **My money** as Hon (pick him from the person menu, top right): the host desk. Press **Nudge** on Leo, or **Edit with Claude** and **Nudge the oldest invoice**.
+- **My money** as Honrui (turn on admin mode in the account menu, top right, and switch to Honrui): the host desk. Press **Nudge** on Glenn, or **Edit with Claude** and **Nudge the oldest invoice**.
 - **Scout**, the assistant in the bottom-right corner: ask for "something under $90 this weekend" and it can hold your spot.
 - **Admin** as Kai (bottom of the person menu): decide the open kayak report (the host got $100 back from the outfitter, so split it: $20 each), look at the PayPal dispute on a trip whose host was already paid, and change the fees.
 

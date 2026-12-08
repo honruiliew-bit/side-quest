@@ -1,5 +1,5 @@
 """Demo data. Five live quests, each parked at a different stage of the lifecycle, two past trips
-Hon hosted, so the host desk has a real history, and a few reports and a PayPal dispute so the
+Honrui hosted, so the host desk has a real history, and a few reports and a PayPal dispute so the
 admin page has work on it: one waiting on a decision, one PayPal dispute, one already decided."""
 
 from __future__ import annotations
@@ -112,7 +112,7 @@ def seed(db: Session) -> None:
     for who in ("hon", "maya", "dev", "priya"):
         _join(db, hv, p[who])
     engine.say(db, hv, "Is there anything vegetarian for lunch?", role="user", user=p["priya"])
-    engine.say(db, hv, "Yes, Priya. The farm cafe has two vegetarian sandwiches and a soup. I added that to the lunch stop.",
+    engine.say(db, hv, "Yes, Xiaoyu. The farm cafe has two vegetarian sandwiches and a soup. I added that to the lunch stop.",
                role="agent", meta={"tools": ["get_quest_state", "add_stop_note"]})
 
     # 2. Tipped, with room to get cheaper. The cabin and the van have to be booked before the weekend.
@@ -164,12 +164,12 @@ def seed(db: Session) -> None:
     for who in ("theo", "ana"):
         _join(db, rb, p[who])
 
-    # 4. Locked, with someone on standby. Good for the swap demo. Ana buys the ingredients up front.
+    # 4. Locked, with someone on standby. Good for the swap demo. Ashley buys the ingredients up front.
     hp = _quest(
         db, p["ana"], line_code="HP",
         title="Hotpot night and board games in Astoria", area="Astoria, Queens",
-        summary="Ana does the grocery run, everyone eats. Four seats at the table, so the fifth person waits on standby.",
-        from_label="Astoria", to_label="Astoria", meet_point="Ana's place, near Astoria Blvd station",
+        summary="Ashley does the grocery run, everyone eats. Four seats at the table, so the fifth person waits on standby.",
+        from_label="Astoria", to_label="Astoria", meet_point="Ashley's place, near Astoria Blvd station",
         starts_at=_at(sun, 18), ends_at=_at(sun, 22, 30), join_by=now + timedelta(days=1),
         min_people=3, max_people=4,
         cost_lines=[
@@ -177,7 +177,7 @@ def seed(db: Session) -> None:
             {"label": "Broth bases, sauces and drinks", "cents": 4000, "split": "shared"},
         ],
         itinerary=[
-            {"time": "6:00 pm", "title": "Doors open", "detail": "Ana's place, near Astoria Blvd station"},
+            {"time": "6:00 pm", "title": "Doors open", "detail": "Ashley's place, near Astoria Blvd station"},
             {"time": "6:30 pm", "title": "Hotpot", "detail": "Two broths, one spicy, one not"},
             {"time": "8:30 pm", "title": "Board games", "detail": "Bring one if you have a favorite"},
         ],
@@ -185,7 +185,7 @@ def seed(db: Session) -> None:
     for who in ("ana", "dev", "sam", "maya", "leo"):
         _join(db, hp, p[who])
     db.refresh(hp)
-    engine.lock(db, hp, reason="Ana locked the quest early.")
+    engine.lock(db, hp, reason="Ashley locked the quest early.")
     hp.join_by = now - timedelta(hours=2)
 
     # 5. Completed last weekend, host paid out.
@@ -211,7 +211,7 @@ def seed(db: Session) -> None:
     for who in ("priya", "hon", "jules", "noor", "theo"):
         _join(db, ri, p[who])
     db.refresh(ri)
-    engine.lock(db, ri, reason="Priya locked the quest.")
+    engine.lock(db, ri, reason="Xiaoyu locked the quest.")
     engine.complete(db, ri)
     ri.starts_at = _at(last_sat, 7)
     ri.ends_at = _at(last_sat, 22)
@@ -356,7 +356,7 @@ def seed_cases(db: Session, p: dict[str, User]) -> None:
     for who in ("theo", "jules", "noor", "sam", "ana"):
         _join(db, kb, p[who])
     db.refresh(kb)
-    engine.lock(db, kb, reason="Theo locked the quest.")
+    engine.lock(db, kb, reason="Karthik locked the quest.")
     trip = (now - timedelta(hours=8)).replace(minute=0, second=0, microsecond=0)
     kb.starts_at, kb.ends_at = trip - timedelta(hours=2), trip + timedelta(hours=3)
     kb.join_by = trip - timedelta(days=2)
@@ -403,7 +403,7 @@ def seed_cases(db: Session, p: dict[str, User]) -> None:
         db.add(old)
         db.flush()
         db.add(AuditLog(actor_id=p["theo"].id, action="case_opened", target=old.id, created_at=when,
-                        summary=f"Theo reported a problem on {ck.code}: {old.reason}"))
+                        summary=f"Karthik reported a problem on {ck.code}: {old.reason}"))
         db.add(AuditLog(actor_id=p["kai"].id, action="case_resolved", target=old.id, created_at=old.resolved_at,
                         summary=f"Kai resolved a report on {ck.code}: released the payout. {old.resolution_note}",
                         detail={"decision": "release"}))

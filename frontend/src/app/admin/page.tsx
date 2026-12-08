@@ -29,7 +29,7 @@ const TABS = [
 type Tab = (typeof TABS)[number]["id"];
 
 export default function Admin() {
-  const { user, ready, signInAs, toast, config } = useSession();
+  const { user, ready, signInAs, toast, config, adminMode } = useSession();
   const [tab, setTab] = useState<Tab>("cases");
   const [data, setData] = useState<Overview | null>(null);
 
@@ -58,7 +58,7 @@ export default function Admin() {
         <p className="max-w-[560px] text-[17px]">
           This is where Sidequest staff decide reports, audit payments against PayPal and set fees. Hosts and members can&apos;t open it.
         </p>
-        {config?.demo_mode && (
+        {adminMode && (
           <div>
             <button className="btn btn-ink" onClick={async () => { await signInAs("kai"); toast("You're now Kai, a Sidequest admin."); }}>
               Switch to Kai, the demo admin

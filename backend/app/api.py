@@ -18,7 +18,8 @@ from sqlalchemy.orm import Session
 
 from . import cases, engine, fees, seed as seeding
 from .agent import builder, keeper, shopper
-from .auth import ADMINS, PERSONAS, ensure_personas, get_or_create_user, issue_token, optional_user, require_user
+from .auth import (ADMINS, PERSONAS, admin_mode_available, ensure_personas, get_or_create_user, issue_admin_key,
+                   issue_token, optional_user, require_admin_mode, require_user)
 from .config import settings
 from .db import get_db
 from .models import Case, LedgerEntry, Membership, Proposal, Quest, Receipt, User, WebhookEvent, utcnow
@@ -92,6 +93,7 @@ def config(db: Session = Depends(get_db)):
         "paypal_client_id": settings.paypal_client_id if paypal_mode() == "sandbox" else None,
         "currency": settings.currency,
         "demo_mode": settings.demo_mode,
+        "admin_mode_available": admin_mode_available(),
         "ai": "claude" if settings.ai_enabled else "offline",
         "model": settings.anthropic_model if settings.ai_enabled else None,
         "mcp_url": f"{settings.public_api_url}/mcp/",
@@ -124,14 +126,23 @@ class SignInIn(BaseModel):
     email: str = Field(min_length=3, max_length=200)
 
 
-@router.get("/personas")
+class AdminModeIn(BaseModel):
+    passcode: str = Field(min_length=1, max_length=200)
+
+
+@router.post("/auth/admin")
+def auth_admin(body: AdminModeIn, request: Request):
+    return {"admin_key": issue_admin_key(body.passcode, request)}
+
+
+@router.get("/personas", dependencies=[Depends(require_admin_mode)])
 def personas(db: Session = Depends(get_db)):
     users = ensure_personas(db)
     db.commit()
     return [user_out(users[p[0]]) for p in PERSONAS + ADMINS]
 
 
-@router.post("/auth/demo")
+@router.post("/auth/demo", dependencies=[Depends(require_admin_mode)])
 def auth_demo(body: DemoIn, db: Session = Depends(get_db)):
     if not settings.demo_mode:
         raise HTTPException(403, "Demo sign-in is turned off.")
@@ -640,7 +651,7 @@ class CrowdIn(BaseModel):
     count: int = Field(default=1, ge=1, le=10)
 
 
-@router.post("/demo/quests/{quest_id}/crowd")
+@router.post("/demo/quests/{quest_id}/crowd", dependencies=[Depends(require_admin_mode)])
 def demo_crowd(quest_id: str, body: CrowdIn, user: User | None = Depends(optional_user), db: Session = Depends(get_db)):
     _demo_only()
     with locked(db, quest_id) as q:
@@ -660,7 +671,7 @@ def demo_crowd(quest_id: str, body: CrowdIn, user: User | None = Depends(optiona
     return _detail(db, q, user)
 
 
-@router.post("/demo/quests/{quest_id}/deadline")
+@router.post("/demo/quests/{quest_id}/deadline", dependencies=[Depends(require_admin_mode)])
 def demo_deadline(quest_id: str, user: User | None = Depends(optional_user), db: Session = Depends(get_db)):
     """Jump the clock to the join deadline and let the scheduler do its job."""
     _demo_only()
@@ -671,7 +682,7 @@ def demo_deadline(quest_id: str, user: User | None = Depends(optional_user), db:
     return _detail(db, q, user)
 
 
-@router.post("/demo/quests/{quest_id}/payout")
+@router.post("/demo/quests/{quest_id}/payout", dependencies=[Depends(require_admin_mode)])
 def demo_payout(quest_id: str, user: User | None = Depends(optional_user), db: Session = Depends(get_db)):
     """The real payout waits 24 hours after the trip. The demo skips the wait, never the checks."""
     _demo_only()
@@ -680,7 +691,7 @@ def demo_payout(quest_id: str, user: User | None = Depends(optional_user), db: S
     return _detail(db, q, user)
 
 
-@router.post("/demo/tour")
+@router.post("/demo/tour", dependencies=[Depends(require_admin_mode)])
 def demo_tour(db: Session = Depends(get_db)):
     """A private copy of the hero quest for one judge, so nobody's walkthrough collides with anyone else's."""
     _demo_only()
@@ -689,7 +700,7 @@ def demo_tour(db: Session = Depends(get_db)):
     return {"id": q.id}
 
 
-@router.post("/demo/reset")
+@router.post("/demo/reset", dependencies=[Depends(require_admin_mode)])
 def demo_reset(db: Session = Depends(get_db)):
     from . import demo
 

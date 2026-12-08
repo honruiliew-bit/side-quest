@@ -16,6 +16,7 @@ os.environ.update({
     "DEMO_RESET_HOUR": "-1",  # never reset mid-test; test_admin covers the reset itself
     "ANTHROPIC_API_KEY": "",
     "DEMO_MODE": "1",
+    "ADMIN_PASSCODE": "letmein",
     "SEED_ON_START": "1",
     "SCHEDULER_SECONDS": "3600",
 })
@@ -30,6 +31,8 @@ from main import app  # noqa: E402
 @pytest.fixture(scope="module")
 def client():
     with TestClient(app) as c:
+        # Persona switching and demo controls need admin mode; these tests run with it on.
+        c.headers["X-Admin-Key"] = c.post("/auth/admin", json={"passcode": "letmein"}).json()["admin_key"]
         yield c
 
 
@@ -76,13 +79,13 @@ def test_lock_records_the_fee_and_paypals_cut(client):
 
 def test_admin_decides_a_report_and_the_payout_follows_the_books(client):
     qid, hon, _ = locked_tour(client)
-    # Hon paid for a seat too, but a host can't report their own quest.
+    # Honrui paid for a seat too, but a host can't report their own quest.
     assert client.post(f"/quests/{qid}/problem", json={"reason": "Mine"}, headers=hon).status_code == 403
     maya = login(client, "maya")
     d = client.post(f"/quests/{qid}/problem", json={"reason": "Lunch stop was closed"}, headers=maya).json()
     case = d["cases"][0]
-    assert case["status"] == "open" and case["mine"] is True  # Maya is looking at her own report
-    assert d["payout"]["paused_reason"].startswith("Maya")
+    assert case["status"] == "open" and case["mine"] is True  # Jessie is looking at their own report
+    assert d["payout"]["paused_reason"].startswith("Jessie")
     # Reporting twice is refused, and only the reporter can withdraw.
     assert client.post(f"/quests/{qid}/problem", json={"reason": "again"}, headers=maya).status_code == 409
     assert client.post(f"/cases/{case['id']}/withdraw", headers=hon).status_code == 403
@@ -91,7 +94,7 @@ def test_admin_decides_a_report_and_the_payout_follows_the_books(client):
     kai = login(client, "kai")
     review = client.post(f"/admin/cases/{case['id']}/review", headers=kai).json()
     assert review["ai_review"]["source"] == "offline" and review["ai_review"]["decision"]
-    # Can't refund more than Maya paid.
+    # Can't refund more than Jessie paid.
     too_much = client.post(f"/admin/cases/{case['id']}/resolve", headers=kai,
                            json={"decision": "refund_reporter", "refund_cents_each": 9000, "note": "x" * 5})
     assert too_much.status_code == 400
@@ -101,7 +104,7 @@ def test_admin_decides_a_report_and_the_payout_follows_the_books(client):
     out = r.json()
     assert out["status"] == "resolved" and out["quest"]["status"] == "completed"
     m = out["money"]
-    # 5 x $86.36 charged, $10 back to Maya, Sidequest keeps 5 x $5.36. The host gets the rest.
+    # 5 x $86.36 charged, $10 back to Jessie, Sidequest keeps 5 x $5.36. The host gets the rest.
     assert m["gross_cents"] == 5 * 8636 and m["refunded_cents"] == 1000
     assert m["booking_fees_cents"] == 5 * 536
     assert m["paid_out_cents"] == m["host_due_cents"] == 5 * 8636 - 1000 - 5 * 536
@@ -127,7 +130,7 @@ def test_paypal_dispute_webhook_opens_a_case_and_admin_accepts_the_claim(client)
     qid, hon, d = locked_tour(client)
     assert all(s["member"]["capture_id"] is None for s in d["seats"] if s["member"])  # not shown to the host
     d = client.get(f"/quests/{qid}", headers=login(client, "kai")).json()
-    priya = next(s["member"] for s in d["seats"] if s["member"] and s["member"]["user"]["name"] == "Priya")
+    priya = next(s["member"] for s in d["seats"] if s["member"] and s["member"]["user"]["name"] == "Xiaoyu")
     event = {"id": "WH-DISPUTE-1", "event_type": "CUSTOMER.DISPUTE.CREATED", "resource": {
         "dispute_id": "PP-D-TEST1", "reason": "MERCHANDISE_OR_SERVICE_NOT_RECEIVED", "status": "OPEN",
         "dispute_amount": {"currency_code": "USD", "value": "86.36"},
@@ -138,7 +141,7 @@ def test_paypal_dispute_webhook_opens_a_case_and_admin_accepts_the_claim(client)
     assert case["source"] == "paypal" and q["payout"]["paused_reason"]
     kai = login(client, "kai")
     out = client.post(f"/admin/cases/{case['id']}/resolve", headers=kai,
-                      json={"decision": "accept_claim", "note": "Priya couldn't board. Accepting on PayPal."}).json()
+                      json={"decision": "accept_claim", "note": "Xiaoyu couldn't board. Accepting on PayPal."}).json()
     assert out["status"] == "resolved" and out["paypal_status"] == "RESOLVED"
     q = client.get(f"/quests/{qid}", headers=kai).json()
     assert not q["payout"]["paused_reason"]
@@ -193,9 +196,9 @@ def test_seeded_admin_data_and_audit_tools(client):
 def test_claude_review_is_cleaned_whatever_shape_it_comes_back_in():
     from app.agent.mediator import clean
 
-    r = clean({"summary": "s", "facts": '["Jules paid $76.82", "Wind advisory"]', "missing": "No receipt\n- No photo",
+    r = clean({"summary": "s", "facts": '["Jaden paid $76.82", "Wind advisory"]', "missing": "No receipt\n- No photo",
                "decision": "refund", "refund_cents_each": "99999", "reasoning": "r"}, 7682)
-    assert r["facts"] == ["Jules paid $76.82", "Wind advisory"] and r["missing"] == ["No receipt", "No photo"]
+    assert r["facts"] == ["Jaden paid $76.82", "Wind advisory"] and r["missing"] == ["No receipt", "No photo"]
     assert r["decision"] == "need_more_info" and r["refund_cents"] == 7682
     assert clean({"summary": "s"}, 100)["facts"] == [] and clean(None, 100) is None
     old = clean({"decision": "refund_everyone", "refund_cents_each": 2000}, 7682, people=5)
@@ -216,9 +219,9 @@ def test_split_a_credit_across_everyone_who_went(client):
         "pay_now": True}).json()
     assert out["status"] == "resolved" and out["refund_cents_each"] == 2000
     refunds = [e for e in out["ledger"] if e["kind"] == "refund"]
-    # Four members get $20 each. Hon is the host, so his $20 share stays in his payout instead.
+    # Four members get $20 each. Honrui is the host, so their $20 share stays in their payout instead.
     assert len(refunds) == 4 and all(e["cents"] == 2000 for e in refunds)
-    assert all(e["user"]["name"] != "Hon" for e in refunds)
+    assert all(e["user"]["name"] != "Honrui" for e in refunds)
     m = out["money"]
     # Runs after the fee-change test, so read the quest's own fees from the books.
     assert m["refunded_cents"] == 8000

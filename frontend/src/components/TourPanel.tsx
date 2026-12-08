@@ -20,7 +20,7 @@ type Step = {
   target: string;
 };
 
-const NAMES: Record<string, string> = { leo: "Leo", hon: "Hon", dev: "Dev" };
+const NAMES: Record<string, string> = { leo: "Glenn", hon: "Honrui", dev: "Jerome" };
 const nameOf = (persona: string) => NAMES[persona] ?? persona.charAt(0).toUpperCase() + persona.slice(1);
 
 function scrollTo(id: string) {
@@ -54,10 +54,10 @@ export function TourPanel({ q, onChange }: { q: QuestDetail; onChange: (q: Quest
   const leoIn = q.ledger.some((e) => e.kind === "hold" && e.user?.persona === "leo");
   const devRefunded = q.ledger.some((e) => e.kind === "refund" && e.user?.persona === "dev");
   const swapPending = q.proposals.find(
-    (p) => p.status === "pending" && p.actions.some((a) => a.type === "refund" && a.name === "Dev"),
+    (p) => p.status === "pending" && p.actions.some((a) => a.type === "refund" && a.name === "Jerome"),
   );
   const swapOffered = q.proposals.find(
-    (p) => p.status === "offered" && p.actions.some((a) => a.type === "refund" && a.name === "Dev"),
+    (p) => p.status === "offered" && p.actions.some((a) => a.type === "refund" && a.name === "Jerome"),
   );
   const offeredTo = swapOffered ? q.standby.find((m) => m.id === swapOffered.result?.awaiting)?.user : undefined;
   const settlePending = q.proposals.find((p) => p.status === "pending" && p.actions.some((a) => a.type === "invoice"));
@@ -94,8 +94,8 @@ export function TourPanel({ q, onChange }: { q: QuestDetail; onChange: (q: Quest
     {
       id: "claim", who: "hon", title: "Book the van, claim it back",
       body: vanReceipt
-        ? `Claude checked the receipt. Sidequest already holds everyone's money, so ${money(q.payout?.claim?.cents ?? 0)} goes to Hon's PayPal straight away. Nobody gets asked to pay him back.`
-        : "Everyone has paid in, so Hon rents the van knowing nobody owes him anything. He adds the rental receipt and Claude checks it.",
+        ? `Claude checked the receipt. Sidequest already holds everyone's money, so ${money(q.payout?.claim?.cents ?? 0)} goes to Honrui's PayPal straight away. Nobody gets asked to pay them back.`
+        : "Everyone has paid in, so Honrui rents the van knowing nobody owes them anything. Honrui adds the rental receipt and Claude checks it.",
       done: claimed, action: vanReceipt ? "Claim it back" : "Add the van receipt", target: "money-h",
       run: async () => {
         if (vanReceipt) {
@@ -119,7 +119,7 @@ export function TourPanel({ q, onChange }: { q: QuestDetail; onChange: (q: Quest
       : swapPending
       ? {
           id: "swap", who: "hon", title: "Someone drops out",
-          body: "Claude can't move money, so it asked the host. The card shows exactly what PayPal will do: charge the standby, refund Dev.",
+          body: "Claude can't move money, so it asked the host. The card shows exactly what PayPal will do: charge the standby, refund Jerome.",
           done: devRefunded, action: "Approve the swap", target: "agent-h",
           run: async () => {
             await post(`/proposals/${swapPending.id}/decide`, { approve: true });
@@ -127,7 +127,7 @@ export function TourPanel({ q, onChange }: { q: QuestDetail; onChange: (q: Quest
         }
       : {
           id: "swap", who: "dev", title: "Someone drops out",
-          body: "Dev already paid and gets sick. He tells the group chat. Watch what Claude does with that.",
+          body: "Jerome already paid and gets sick and tells the group chat. Watch what Claude does with that.",
           done: devRefunded, action: "Tell the group I'm out", target: "agent-h",
           run: async () => {
             await post(`/quests/${q.id}/chat`, { text: "I'm sick, I can't make it Saturday anymore." });
@@ -252,7 +252,7 @@ export function TourPanel({ q, onChange }: { q: QuestDetail; onChange: (q: Quest
           ) : (
             <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center">
               <p className="flex-1 text-[14px] leading-snug">
-                <strong>That's the whole thing.</strong> A hold, a charge at the real split, the host paid back the moment he showed a receipt, a refund for a dropout and invoices for the extra gas.
+                <strong>That's the whole thing.</strong> A hold, a charge at the real split, the host paid back the moment they showed a receipt, a refund for a dropout and invoices for the extra gas.
                 <span className="block text-muted">When something goes wrong, Sidequest staff decide, not the host. See how a report is handled.</span>
               </p>
               <div className="flex shrink-0 flex-wrap gap-2">

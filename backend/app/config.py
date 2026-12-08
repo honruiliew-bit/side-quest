@@ -27,6 +27,8 @@ class Settings:
     )
     cron_secret: str = os.getenv("CRON_SECRET", "")
     demo_mode: bool = _bool("DEMO_MODE", True)
+    # Admin mode: switching between the sample people and the demo controls. Off when unset.
+    admin_passcode: str = os.getenv("ADMIN_PASSCODE", "")
     seed_on_start: bool = _bool("SEED_ON_START", True)
     scheduler_seconds: int = int(os.getenv("SCHEDULER_SECONDS", "20"))
 
@@ -47,8 +49,9 @@ class Settings:
     chat_per_minute: int = int(os.getenv("CHAT_PER_MINUTE", "8"))
     # Hours after the trip ends before the host is paid, so members can report a problem first.
     payout_hold_hours: int = int(os.getenv("PAYOUT_HOLD_HOURS", "24"))
-    # Demo mode only: reset the demo data once a night at this hour, New York time. -1 turns it off.
-    demo_reset_hour: int = int(os.getenv("DEMO_RESET_HOUR", "4"))
+    # Reset ALL data once a night at this hour, New York time. Off by default (-1) because real
+    # people's quests live in the same database. Admin mode can still reset by hand.
+    demo_reset_hour: int = int(os.getenv("DEMO_RESET_HOUR", "-1"))
 
     # Money
     currency: str = os.getenv("CURRENCY", "USD")

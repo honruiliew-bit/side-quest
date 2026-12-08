@@ -16,6 +16,7 @@ os.environ.update({
     "BOOKING_FEE_FIXED_CENTS": "0",
     "ANTHROPIC_API_KEY": "",
     "DEMO_MODE": "1",
+    "ADMIN_PASSCODE": "letmein",
     "SEED_ON_START": "1",
     "SCHEDULER_SECONDS": "3600",
     "CRON_SECRET": "tick",
@@ -32,6 +33,8 @@ from main import app  # noqa: E402
 @pytest.fixture(scope="module")
 def client():
     with TestClient(app) as c:
+        # Persona switching and demo controls need admin mode; these tests run with it on.
+        c.headers["X-Admin-Key"] = c.post("/auth/admin", json={"passcode": "letmein"}).json()["admin_key"]
         yield c
 
 
@@ -64,7 +67,7 @@ def test_full_lifecycle(client):
     qid = hv["id"]
     assert hv["status"] == "open" and hv["headcount"] == 4 and hv["hold_cents"] == 8100
 
-    # Leo holds a spot through the PayPal flow: create order, approve, authorize.
+    # Glenn holds a spot through the PayPal flow: create order, approve, authorize.
     leo = login(client, "leo")
     r = client.post(f"/quests/{qid}/holds", headers=leo)
     assert r.status_code == 200, r.text
@@ -96,13 +99,13 @@ def test_full_lifecycle(client):
     assert all(m["status"] == "charged" and m["charged_cents"] == 6729 for m in charged)
     assert all(m["charged_cents"] <= m["hold_cents"] for m in charged)
     assert d["money"]["charged_cents"] == 6729 * 7
-    # Leo drops out after lock through the agent. It becomes a swap proposal for the host.
+    # Glenn drops out after lock through the agent. It becomes a swap proposal for the host.
     r = client.post(f"/quests/{qid}/chat", json={"text": "Sorry everyone, I can't make it anymore"}, headers=leo).json()
     assert "leave_quest" in r["reply"]["tools"]
     pending = [p for p in r["quest"]["proposals"] if p["status"] == "pending"]
-    assert pending and pending[0]["title"] == f"Swap Leo for {standby_name}"
+    assert pending and pending[0]["title"] == f"Swap Glenn for {standby_name}"
 
-    # Leo can't approve his own refund.
+    # Glenn can't approve their own refund.
     assert client.post(f"/proposals/{pending[0]['id']}/decide", json={"approve": True}, headers=leo).status_code == 403
     d = client.post(f"/proposals/{pending[0]['id']}/decide", json={"approve": True}, headers=hon).json()
     # The host's yes isn't enough: the person on standby has to agree to pay before anything moves.
@@ -113,7 +116,7 @@ def test_full_lifecycle(client):
     d = client.post(f"/proposals/{pid}/seat", json={"accept": True}, headers=login(client, standby_name.lower())).json()
     assert [p for p in d["proposals"] if p["id"] == pid][0]["status"] == "executed"
     names = [s["member"]["user"]["name"] for s in d["seats"] if s["member"]]
-    assert "Leo" not in names and standby_name in names and len(names) == 7
+    assert "Glenn" not in names and standby_name in names and len(names) == 7
     assert d["money"]["refunded_cents"] == 6729
 
     # Costs ran over by $35. Settle up becomes PayPal invoices through the Agent Toolkit.
@@ -131,7 +134,7 @@ def test_full_lifecycle(client):
     d = client.post(f"/demo/quests/{qid}/payout", headers=hon).json()
     assert d["status"] == "completed" and d["stage"] == 4
     payout = [e for e in d["ledger"] if e["kind"] == "payout"][0]
-    assert payout["cents"] == 6729 * 7 - 6729 + 6729  # refund for Leo, charge for the standby swap
+    assert payout["cents"] == 6729 * 7 - 6729 + 6729  # refund for Glenn, charge for the standby swap
 
 
 def test_leave_before_lock_is_instant_and_promotes_standby(client):
@@ -236,7 +239,7 @@ def test_proposal_runs_once_and_duplicates_collapse(client):
     assert client.post(f"/proposals/{pid}/seat", json={"accept": True}, headers=leo_h).status_code == 409
     d = client.get(f"/quests/{hp['id']}").json()
     assert sum(1 for e in d["ledger"] if e["kind"] == "refund") == 1
-    assert sum(1 for e in d["ledger"] if e["kind"] == "charge" and e["user"]["name"] == "Leo") == 1
+    assert sum(1 for e in d["ledger"] if e["kind"] == "charge" and e["user"]["name"] == "Glenn") == 1
 
 
 def test_builder_and_publish_turn_away_plans_with_nothing_to_pay_up_front(client):

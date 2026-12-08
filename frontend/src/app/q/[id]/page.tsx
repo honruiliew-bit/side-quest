@@ -19,7 +19,7 @@ import type { QuestDetail } from "@/lib/types";
 const POLL_MS = 3000;
 
 export default function QuestPage({ params }: { params: { id: string } }) {
-  const { user, ready, toast } = useSession();
+  const { user, ready, toast, adminMode } = useSession();
   const [q, setQ] = useState<QuestDetail | null>(null);
   const [missing, setMissing] = useState(false);
   const prev = useRef<QuestDetail | null>(null);
@@ -99,7 +99,7 @@ export default function QuestPage({ params }: { params: { id: string } }) {
         </div>
         <MoneyLog q={q} />
       </main>
-      {q.tour ? <TourPanel q={q} onChange={accept} /> : <DemoDock q={q} onChange={accept} />}
+      {q.tour && adminMode ? <TourPanel q={q} onChange={accept} /> : <DemoDock q={q} onChange={accept} />}
     </>
   );
 }

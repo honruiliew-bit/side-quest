@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { api, getToken, setToken } from "./api";
+import { api, getAdminKey, getToken, setAdminKey, setToken } from "./api";
 import type { AppConfig, UserLite } from "./types";
 
 type Toast = { id: number; text: string; tone: "info" | "money" | "error" };
@@ -11,6 +11,10 @@ type Session = {
   user: UserLite | null;
   personas: UserLite[];
   ready: boolean;
+  /** On only after the server accepted the admin passcode. Switching people needs it. */
+  adminMode: boolean;
+  enterAdminMode: (passcode: string) => Promise<void>;
+  exitAdminMode: () => void;
   signInAs: (persona: string) => Promise<void>;
   signIn: (name: string, email: string) => Promise<void>;
   signOut: () => void;
@@ -19,15 +23,35 @@ type Session = {
 
 const Ctx = createContext<Session | null>(null);
 
-// A first visit starts as Leo, a member who hasn't joined the featured quest yet, so the first thing to try is holding a spot.
-const DEFAULT_PERSONA = "leo";
 const USER_KEY = "sidequest.user";
+// Who you were before turning admin mode on, so turning it off puts you back.
+const OWN_KEY = "sidequest.ownSession";
+
+type Saved = { token: string | null; user: UserLite | null };
+
+function readJSON<T>(key: string): T | null {
+  try {
+    return JSON.parse(window.localStorage.getItem(key) || "null") as T | null;
+  } catch {
+    return null;
+  }
+}
+
+function writeJSON(key: string, value: unknown) {
+  try {
+    if (value === null) window.localStorage.removeItem(key);
+    else window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* ignore */
+  }
+}
 
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [user, setUser] = useState<UserLite | null>(null);
   const [personas, setPersonas] = useState<UserLite[]>([]);
   const [ready, setReady] = useState(false);
+  const [adminMode, setAdminMode] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const seq = useRef(0);
 
@@ -39,13 +63,19 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   const remember = (u: UserLite | null) => {
     setUser(u);
-    try {
-      if (u) window.localStorage.setItem(USER_KEY, JSON.stringify(u));
-      else window.localStorage.removeItem(USER_KEY);
-    } catch {
-      /* ignore */
-    }
+    writeJSON(USER_KEY, u);
   };
+
+  // Back to the account you signed in with yourself, or signed out if there wasn't one.
+  const leaveAdminMode = useCallback(() => {
+    const own = readJSON<Saved>(OWN_KEY);
+    setAdminKey(null);
+    writeJSON(OWN_KEY, null);
+    setAdminMode(false);
+    setPersonas([]);
+    setToken(own?.token ?? null);
+    remember(own?.user ?? null);
+  }, []);
 
   const signInAs = useCallback(async (persona: string) => {
     const res = await api<{ token: string; user: UserLite }>("/auth/demo", { method: "POST", json: { persona } });
@@ -64,6 +94,14 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     remember(null);
   }, []);
 
+  const enterAdminMode = useCallback(async (passcode: string) => {
+    const { admin_key } = await api<{ admin_key: string }>("/auth/admin", { method: "POST", json: { passcode } });
+    writeJSON(OWN_KEY, { token: getToken(), user: readJSON<UserLite>(USER_KEY) } satisfies Saved);
+    setAdminKey(admin_key);
+    setAdminMode(true);
+    setPersonas(await api<UserLite[]>("/personas"));
+  }, []);
+
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -71,30 +109,29 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         const cfg = await api<AppConfig>("/config");
         if (!alive) return;
         setConfig(cfg);
-        if (cfg.demo_mode) {
-          const list = await api<UserLite[]>("/personas");
-          if (alive) setPersonas(list);
-        }
-        const cached = (() => {
+        // Admin mode survives a reload until its key expires or the server turns it off.
+        let admin = false;
+        if (getAdminKey()) {
           try {
-            return JSON.parse(window.localStorage.getItem(USER_KEY) || "null") as UserLite | null;
+            const list = await api<UserLite[]>("/personas");
+            if (!alive) return;
+            setPersonas(list);
+            setAdminMode(true);
+            admin = true;
           } catch {
-            return null;
+            leaveAdminMode();
           }
-        })();
-        let restored = false;
+        }
+        const cached = readJSON<UserLite>(USER_KEY);
         if (getToken() && cached) {
           try {
             const me = await api<{ user: UserLite }>("/me");
-            if (alive) setUser(me.user);
-            restored = true;
+            // A sample person outside admin mode is a leftover from the old demo. Start signed out.
+            if (me.user.persona && !admin) signOut();
+            else if (alive) setUser(me.user);
           } catch {
-            setToken(null);
+            signOut();
           }
-        }
-        if (!restored && cfg.demo_mode) {
-          await signInAs(cached?.persona || DEFAULT_PERSONA);
-          if (!cached) toast("You're Leo, a demo member. Switch person any time from the menu at the top right.");
         }
       } catch (e) {
         toast(e instanceof Error ? e.message : "Couldn't load Sidequest.", "error");
@@ -105,11 +142,11 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     return () => {
       alive = false;
     };
-  }, [signInAs, toast]);
+  }, [leaveAdminMode, signOut, toast]);
 
   const value = useMemo(
-    () => ({ config, user, personas, ready, signInAs, signIn, signOut, toast }),
-    [config, user, personas, ready, signInAs, signIn, signOut, toast],
+    () => ({ config, user, personas, ready, adminMode, enterAdminMode, exitAdminMode: leaveAdminMode, signInAs, signIn, signOut, toast }),
+    [config, user, personas, ready, adminMode, enterAdminMode, leaveAdminMode, signInAs, signIn, signOut, toast],
   );
 
   return (
