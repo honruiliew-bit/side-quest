@@ -23,7 +23,7 @@ TZ = ZoneInfo("America/New_York")
 
 # Bump this whenever the sample data changes. On startup the API notices an older version and
 # replaces everything with the current sample data, once.
-SEED_VERSION = 3
+SEED_VERSION = 4
 SEED_ACTION = "sample_data"
 
 
@@ -113,13 +113,38 @@ def seed(db: Session) -> None:
     sun = sat + timedelta(days=1)
     now = datetime.now(TZ)
 
-    # 1. The hero quest. 4 of 5, one more and it's on.
-    hv = _quest(db, p["hon"], **_hero(sat, now))
+    # 1. The featured quest. 4 of 5, one more and it's on.
+    bm = _quest(
+        db, p["hon"], line_code="BM",
+        title="Blue Mountain ski and snowboard weekend", area="Blue Mountain, Ontario",
+        summary="A van up from Toronto on Saturday morning, two days on the slopes and a night in a chalet by "
+                "the Village. Back in the city Sunday evening.",
+        from_label="Toronto", to_label="Blue Mountain, ON", meet_point="Union Station, Front St entrance",
+        tz="America/Toronto",
+        starts_at=_at(sat, 7), ends_at=_at(sun, 19),
+        join_by=max(_at(sat - timedelta(days=2), 21), now + timedelta(days=1)),
+        min_people=5, max_people=7,
+        cost_lines=[
+            {"label": "Chalet, one night (sleeps 8)", "cents": 34000, "split": "shared"},
+            {"label": "Van rental, two days", "cents": 20000, "split": "shared"},
+            {"label": "Gas and parking", "cents": 6000, "split": "shared"},
+            {"label": "Two-day lift ticket", "cents": 14900, "split": "each"},
+            {"label": "Ski or snowboard rental, two days", "cents": 8900, "split": "each"},
+        ],
+        itinerary=[
+            {"time": "Sat 7:00 am", "title": "Van leaves Union Station", "detail": "Front St entrance"},
+            {"time": "Sat 10:00 am", "title": "First runs", "detail": "Lift tickets and rentals waiting at the Village"},
+            {"time": "Sat 6:00 pm", "title": "Check in to the chalet", "detail": "Dinner in the Village, pay your own",
+             "note": "The chalet has a ski room with racks for boards and skis."},
+            {"time": "Sun 9:00 am", "title": "Second day on the slopes", "detail": "Same lift ticket"},
+            {"time": "Sun 4:00 pm", "title": "Drive back to Toronto", "detail": "Drop-offs at Union Station"},
+        ],
+    )
     for who in ("hon", "maya", "dev", "priya"):
-        _join(db, hv, p[who])
-    engine.say(db, hv, "Is there anything vegetarian for lunch?", role="user", user=p["priya"])
-    engine.say(db, hv, "Yes, Xiaoyu. The farm cafe has two vegetarian sandwiches and a soup. I added that to the lunch stop.",
-               role="agent", meta={"tools": ["get_quest_state", "add_stop_note"]})
+        _join(db, bm, p[who])
+    engine.say(db, bm, "Is there somewhere to keep boards overnight?", role="user", user=p["priya"])
+    engine.say(db, bm, "Yes, Xiaoyu. The chalet has a ski room with racks for boards and skis. I added that to the "
+                       "check-in stop.", role="agent", meta={"tools": ["get_quest_state", "add_stop_note"]})
 
     # 2. Tipped, with room to get cheaper. The cabin and the van have to be booked before the weekend.
     cb = _quest(
@@ -146,29 +171,6 @@ def seed(db: Session) -> None:
     )
     for who in ("maya", "priya", "theo", "sam", "jules", "noor"):
         _join(db, cb, p[who])
-
-    # 3. Early, needs people.
-    rb = _quest(
-        db, p["theo"], line_code="RB",
-        title="Rockaway surf lesson and beach day", area="Rockaway Beach",
-        summary="Ferry out from Wall St, a two hour group lesson, then the boardwalk. Back by evening.",
-        from_label="Pier 11", to_label="Rockaway", meet_point="Pier 11, by the ferry ticket machines",
-        starts_at=_at(sat + timedelta(days=7), 9), ends_at=_at(sat + timedelta(days=7), 18),
-        join_by=_at(sat + timedelta(days=5), 21), min_people=4, max_people=8,
-        cost_lines=[
-            {"label": "Surf instructor, two hours", "cents": 24000, "split": "shared"},
-            {"label": "Board and wetsuit rental", "cents": 3500, "split": "each"},
-            {"label": "Ferry, round trip", "cents": 900, "split": "each"},
-        ],
-        itinerary=[
-            {"time": "9:00 am", "title": "Ferry from Pier 11", "detail": "About an hour"},
-            {"time": "10:30 am", "title": "Group surf lesson", "detail": "Boards and wetsuits included"},
-            {"time": "1:00 pm", "title": "Tacos on the boardwalk", "detail": "Pay your own"},
-            {"time": "4:30 pm", "title": "Ferry back", "detail": "From Beach 108 St"},
-        ],
-    )
-    for who in ("theo", "ana"):
-        _join(db, rb, p[who])
 
     # 4. Locked, with someone on standby. Good for the swap demo. Ashley buys the ingredients up front.
     hp = _quest(

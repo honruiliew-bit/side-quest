@@ -43,7 +43,7 @@ def login(client, persona):
     return {"Authorization": f"Bearer {r.json()['token']}"}
 
 
-SEEDED = {"HV": "HV-0417", "CB": "CB-0418", "RB": "RB-0419", "HP": "HP-0420", "SK": "SK-0421"}
+SEEDED = {"BM": "BM-0417", "CB": "CB-0418", "HP": "HP-0419", "SK": "SK-0420"}
 
 
 def quest_by_code(client, prefix):
@@ -62,28 +62,28 @@ def test_pricing_only_goes_down():
 
 
 def test_full_lifecycle(client):
-    hv = quest_by_code(client, "HV")
+    hv = quest_by_code(client, "BM")
     qid = hv["id"]
-    assert hv["status"] == "open" and hv["headcount"] == 4 and hv["hold_cents"] == 8100
+    assert hv["status"] == "open" and hv["headcount"] == 4 and hv["hold_cents"] == 35800
 
     # Glenn holds a spot through the PayPal flow: create order, approve, authorize.
     leo = login(client, "leo")
     r = client.post(f"/quests/{qid}/holds", headers=leo)
     assert r.status_code == 200, r.text
     hold = r.json()
-    assert hold["hold_cents"] == 8100 and hold["approve_url"]
+    assert hold["hold_cents"] == 35800 and hold["approve_url"]
     looked = client.get(f"/paypal/orders/{hold['order_id']}").json()
     assert looked["membership"]["status"] == "pending"
     r = client.post(f"/holds/{hold['membership_id']}/confirm", json={"order_id": hold["order_id"]}, headers=leo)
     d = r.json()
-    assert d["status"] == "on" and d["headcount"] == 5 and d["share_cents"] == 8100
+    assert d["status"] == "on" and d["headcount"] == 5 and d["share_cents"] == 35800
     # Confirm is idempotent (redirect, JS SDK and webhook may all call it).
     assert client.post(f"/holds/{hold['membership_id']}/confirm", json={}, headers=leo).status_code == 200
 
     # Two more join, the share drops.
     hon = login(client, "hon")
     d = client.post(f"/demo/quests/{qid}/crowd", json={"count": 2}, headers=hon).json()
-    assert d["headcount"] == 7 and d["share_cents"] == 6729
+    assert d["headcount"] == 7 and d["share_cents"] == 32372
 
     # One more goes to standby.
     d = client.post(f"/demo/quests/{qid}/crowd", json={"count": 1}, headers=hon).json()
@@ -95,9 +95,9 @@ def test_full_lifecycle(client):
     d = client.post(f"/quests/{qid}/lock", headers=hon).json()
     assert d["status"] == "locked" and d["stage"] == 3
     charged = [s["member"] for s in d["seats"] if s["member"]]
-    assert all(m["status"] == "charged" and m["charged_cents"] == 6729 for m in charged)
+    assert all(m["status"] == "charged" and m["charged_cents"] == 32372 for m in charged)
     assert all(m["charged_cents"] <= m["hold_cents"] for m in charged)
-    assert d["money"]["charged_cents"] == 6729 * 7
+    assert d["money"]["charged_cents"] == 32372 * 7
     # Glenn drops out after lock through the agent. It becomes a swap proposal for the host.
     r = client.post(f"/quests/{qid}/chat", json={"text": "Sorry everyone, I can't make it anymore"}, headers=leo).json()
     assert "leave_quest" in r["reply"]["tools"]
@@ -116,10 +116,10 @@ def test_full_lifecycle(client):
     assert [p for p in d["proposals"] if p["id"] == pid][0]["status"] == "executed"
     names = [s["member"]["user"]["name"] for s in d["seats"] if s["member"]]
     assert "Glenn" not in names and standby_name in names and len(names) == 7
-    assert d["money"]["refunded_cents"] == 6729
+    assert d["money"]["refunded_cents"] == 32372
 
     # Costs ran over by $35. Settle up becomes PayPal invoices through the Agent Toolkit.
-    d = client.post(f"/quests/{qid}/settle", json={"actual_shared_cents": 27500}, headers=hon).json()
+    d = client.post(f"/quests/{qid}/settle", json={"actual_shared_cents": 63500}, headers=hon).json()
     settle = [p for p in d["proposals"] if p["status"] == "pending"][0]
     assert all(a["type"] == "invoice" for a in settle["actions"]) and len(settle["actions"]) == 7
     d = client.post(f"/proposals/{settle['id']}/decide", json={"approve": True}, headers=hon).json()
@@ -133,19 +133,19 @@ def test_full_lifecycle(client):
     d = client.post(f"/demo/quests/{qid}/payout", headers=hon).json()
     assert d["status"] == "completed" and d["stage"] == 4
     payout = [e for e in d["ledger"] if e["kind"] == "payout"][0]
-    assert payout["cents"] == 6729 * 7 - 6729 + 6729  # refund for Glenn, charge for the standby swap
+    assert payout["cents"] == 32372 * 7 - 32372 + 32372  # refund for Glenn, charge for the standby swap
 
 
 def test_leave_before_lock_is_instant_and_promotes_standby(client):
-    rb = quest_by_code(client, "RB")
-    qid = rb["id"]
     hon = login(client, "hon")
-    client.post(f"/demo/quests/{qid}/crowd", json={"count": 6}, headers=hon)
+    draft = client.post("/quests/draft", json={"prompt": "kayak day for 8 people next weekend"}, headers=hon).json()
+    draft.update(min_people=4, max_people=8)
+    qid = client.post("/quests", json=draft, headers=hon).json()["id"]
+    client.post(f"/demo/quests/{qid}/crowd", json={"count": 8}, headers=hon)
     d = client.post(f"/demo/quests/{qid}/crowd", json={"count": 1}, headers=hon).json()
     assert d["headcount"] == 8 and len(d["standby"]) == 1
     waiting = d["standby"][0]["user"]["name"]
-    seated = [s["member"]["user"]["persona"] for s in d["seats"] if s["member"]]
-    who = [p for p in seated if p not in ("theo",)][0]
+    who = [s["member"]["user"]["persona"] for s in d["seats"] if s["member"]][0]
     r = client.post(f"/quests/{qid}/leave", headers=login(client, who)).json()
     assert r["result"]["done"] is True
     names = [s["member"]["user"]["name"] for s in r["quest"]["seats"] if s["member"]]

@@ -213,7 +213,7 @@ def test_receipts_drive_the_settle_up(client):
 
 def test_books_show_hosts_everything_and_members_only_their_own(client):
     hon = client.get("/me/ledger", headers=login(client, "hon")).json()
-    hv = [r for r in hon if r["quest"]["line_code"] == "HV" and not r["quest"]["tour"]]
+    hv = [r for r in hon if r["quest"]["line_code"] == "BM" and not r["quest"]["tour"]]
     assert hv and all(r["quest"]["role"] == "host" for r in hv)
     assert len({r["user"]["id"] for r in hv if r["user"]}) > 1  # the host sees every traveler's holds
 

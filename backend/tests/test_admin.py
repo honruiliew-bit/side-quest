@@ -49,9 +49,9 @@ def locked_tour(client):
 
 
 def test_booking_fee_is_inside_the_hold(client):
-    hv = next(q for q in client.get("/quests").json() if q["line_code"] == "HV")
-    # $81.00 split at 5 people, plus 6% ($4.86) and $0.50.
-    assert hv["hold_cents"] == 8100 + 486 + 50
+    hv = next(q for q in client.get("/quests").json() if q["line_code"] == "BM")
+    # $358.00 split at 5 people, plus 6% ($21.48) and $0.50.
+    assert hv["hold_cents"] == 35800 + 2148 + 50
     d = client.get(f"/quests/{hv['id']}").json()
     assert d["fee_bps"] == 600 and d["fee_fixed_cents"] == 50
     assert d["price_table"][0]["cents"] == hv["hold_cents"]
@@ -149,7 +149,7 @@ def test_paypal_dispute_webhook_opens_a_case_and_admin_accepts_the_claim(client)
 
 def test_fee_changes_apply_to_new_quests_only_and_are_logged(client):
     kai = login(client, "kai")
-    hv = next(q for q in client.get("/quests").json() if q["line_code"] == "HV")
+    hv = next(q for q in client.get("/quests").json() if q["line_code"] == "BM")
     assert client.post("/admin/fees", headers=kai, json={
         "booking_bps": 800, "booking_fixed_cents": 0, "host_bps": 100, "reason": ""}).status_code == 422
     out = client.post("/admin/fees", headers=kai, json={

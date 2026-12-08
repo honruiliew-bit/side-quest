@@ -78,7 +78,7 @@ def test_agent_loop_over_the_real_sdk():
     with session_scope() as db:
         seed(db)
     with session_scope() as db:
-        q = db.scalar(select(Quest).where(Quest.line_code == "HV"))
+        q = db.scalar(select(Quest).where(Quest.line_code == "BM"))
         dev = db.scalar(select(User).where(User.persona == "dev"))
         out = keeper.reply(db, q, dev, "I'm sick, can't make it Saturday")
         assert out["tools"] == ["get_quest_state", "paypal_get_order_details", "leave_quest"]
