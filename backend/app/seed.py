@@ -1,5 +1,5 @@
-"""Starting data: twelve plans in every state a group plan ends up in. Six ran (the minimum was
-reached, everyone was charged the final split and the host was paid), three never reached their
+"""Starting data: fifteen plans in every state a group plan ends up in. Eight ran (the minimum was
+reached, everyone was charged the final split and the host was paid), four never reached their
 minimum (cancelled at the deadline, every hold released, nobody charged) and three are open for
 joining. Plus the Jamaica Bay kayak trip, which ran today and waits on a report, and a PayPal
 dispute and an old resolved report, so the admin page has work on it. Every seeded quest has
@@ -26,12 +26,12 @@ TZ = ZoneInfo("America/New_York")
 
 # Bump this whenever the sample data changes. On startup the API notices an older version and
 # replaces everything with the current sample data, once.
-SEED_VERSION = 5
+SEED_VERSION = 6
 SEED_ACTION = "sample_data"
 
 
-def _at(d: date, hh: int, mm: int = 0) -> datetime:
-    return datetime.combine(d, time(hh, mm), tzinfo=TZ)
+def _at(d: date, hh: int, mm: int = 0, tz: ZoneInfo = TZ) -> datetime:
+    return datetime.combine(d, time(hh, mm), tzinfo=tz)
 
 
 def _next_weekday(weekday: int, min_days: int = 2) -> date:
@@ -222,6 +222,12 @@ EXTRAS = [
     ("daniel", "Daniel", "#A9D9A0"), ("sofia", "Sofia", "#FFC2A1"), ("ethan", "Ethan", "#C3B5F2"),
     ("mia", "Mia", "#FFE08A"), ("tom", "Tom", "#9FDCD0"), ("omar", "Omar", "#F2B880"),
     ("lena", "Lena", "#BFD4FF"), ("rachel", "Rachel", "#F7C6C0"),
+    # Outside New York: a Los Angeles design team, a Chicago office and a Vancouver ski crowd.
+    ("kevin", "Kevin", "#A7D8F0"), ("grace", "Grace", "#F9C5D1"), ("jordan", "Jordan", "#C8E6A0"),
+    ("nina", "Nina", "#FFD3A5"), ("raj", "Raj", "#B5C7F7"), ("chris", "Chris", "#E2C6F5"), ("tess", "Tess", "#FFE3A3"),
+    ("aisha", "Aisha", "#F7B9A6"), ("ben", "Ben", "#A8DCCB"), ("carmen", "Carmen", "#F5C1E0"),
+    ("hiro", "Hiro", "#C3D9F2"), ("zoe", "Zoe", "#FBD38D"),
+    ("liam", "Liam", "#B9E4C9"), ("emma", "Emma", "#F6C9B0"), ("noah", "Noah", "#C7C3F4"),
 ]
 
 
@@ -276,8 +282,9 @@ def _past_trip(db: Session, host: User, members: list[User], *, day: date, overa
     db.refresh(q)
     engine.lock(db, q, reason=f"{host.name} locked the quest.")
     engine.complete(db, q)
-    q.starts_at, q.ends_at = _at(day, hours[0]), _at(day + timedelta(days=nights), hours[1])
-    q.join_by = _at(day - timedelta(days=2), 21)
+    zone = ZoneInfo(q.tz or "America/New_York")
+    q.starts_at, q.ends_at = _at(day, hours[0], tz=zone), _at(day + timedelta(days=nights), hours[1], tz=zone)
+    q.join_by = _at(day - timedelta(days=2), 21, tz=zone)
     q.created_at = q.starts_at - timedelta(days=9)
     q.locked_at = q.join_by
     q.completed_at = q.ends_at + timedelta(days=1)
@@ -335,8 +342,9 @@ def _cancelled_trip(db: Session, host: User, members: list[User], *, day: date, 
         _join(db, q, m, invited_by=(invited or {}).get(m.id))
     db.refresh(q)
     engine.cancel(db, q, f"The deadline passed with {engine.headcount(q)} of {q.min_people}.")
-    q.starts_at, q.ends_at = _at(day, hours[0]), _at(day + timedelta(days=nights), hours[1])
-    q.join_by = _at(day - timedelta(days=2), 21)
+    zone = ZoneInfo(q.tz or "America/New_York")
+    q.starts_at, q.ends_at = _at(day, hours[0], tz=zone), _at(day + timedelta(days=nights), hours[1], tz=zone)
+    q.join_by = _at(day - timedelta(days=2), 21, tz=zone)
     q.created_at = q.join_by - timedelta(days=8)
     q.cancelled_at = q.join_by
     _backdate_messages(db, q, q.created_at, q.join_by)
@@ -526,6 +534,68 @@ def seed_history(db: Session, p: dict[str, User]) -> None:
             {"time": "7:00 pm", "title": "Check in", "detail": "Lobby on W 37th St"},
             {"time": "7:15 pm", "title": "Escape room", "detail": "60 minutes"},
             {"time": "8:30 pm", "title": "Dinner nearby", "detail": "Pay your own"},
+        ],
+    )
+
+    # Plans from outside New York, including informal company events.
+    _past_trip(
+        db, x["kevin"], [x[k] for k in ("kevin", "grace", "jordan", "nina", "raj", "chris", "tess")],
+        day=date(2026, 11, 20), hours=(15, 13), nights=2,
+        invited={x["jordan"].id: x["kevin"], x["chris"].id: x["grace"]},
+        line_code="BB", title="Design team offsite: cabin weekend in Big Bear", area="Big Bear Lake, California",
+        summary="The product design team's end-of-year offsite. Two nights in a cabin by the lake, a planning session "
+                "on Saturday morning, then the afternoon off. Two SUVs up from the office.",
+        from_label="Los Angeles", to_label="Big Bear Lake, CA", meet_point="Office parking lot, Arts District",
+        tz="America/Los_Angeles", min_people=6, max_people=8,
+        cost_lines=[
+            {"label": "Lakeside cabin, two nights", "cents": 128000, "split": "shared"},
+            {"label": "Two SUV rentals and gas", "cents": 32000, "split": "shared"},
+            {"label": "Groceries for two breakfasts and a cookout", "cents": 24000, "split": "shared"},
+        ],
+        itinerary=[
+            {"time": "Fri 3:00 pm", "title": "Leave the office", "detail": "Two SUVs from the Arts District lot"},
+            {"time": "Fri 6:00 pm", "title": "Check in and cookout", "detail": "Groceries covered"},
+            {"time": "Sat 9:30 am", "title": "2027 planning session", "detail": "Whiteboards in the living room"},
+            {"time": "Sat 1:00 pm", "title": "Afternoon off", "detail": "Hike, lake or nap. Lunch in the village, pay your own"},
+            {"time": "Sun 10:00 am", "title": "Check out and drive back", "detail": "At the office by 1 pm"},
+        ],
+    )
+    _past_trip(
+        db, x["aisha"], [x[k] for k in ("aisha", "ben", "carmen", "hiro", "zoe", "jordan")],
+        day=date(2026, 12, 4), hours=(18, 23), invited={x["carmen"].id: x["aisha"]},
+        line_code="CH", title="Team holiday dinner and karaoke in Chicago", area="West Loop, Chicago",
+        summary="The Chicago office's holiday night out: Korean barbecue set menu, then a private karaoke room "
+                "for three hours. Jordan's flying in from the LA office for it.",
+        from_label="West Loop", to_label="Chicago, IL", meet_point="Front desk of the restaurant on Randolph St",
+        tz="America/Chicago", min_people=5, max_people=8,
+        cost_lines=[
+            {"label": "Private karaoke room, three hours", "cents": 24000, "split": "shared"},
+            {"label": "Korean barbecue set menu", "cents": 3200, "split": "each"},
+        ],
+        itinerary=[
+            {"time": "6:00 pm", "title": "Dinner", "detail": "Set menu for the table. Drinks are pay your own"},
+            {"time": "8:00 pm", "title": "Karaoke", "detail": "Private room until 11"},
+        ],
+    )
+    _cancelled_trip(
+        db, x["liam"], [x["liam"], x["emma"], x["noah"]],
+        day=date(2026, 12, 5), hours=(6, 20), nights=1, invited={x["emma"].id: x["liam"]},
+        line_code="WH", title="Whistler ski weekend from Vancouver", area="Whistler, British Columbia",
+        summary="Up the Sea to Sky on Saturday morning, a full day on Whistler, a night in a condo in the Village "
+                "and a slow Sunday before the drive home.",
+        from_label="Vancouver", to_label="Whistler, BC", meet_point="Waterfront Station, Cordova St entrance",
+        tz="America/Vancouver", min_people=6, max_people=8,
+        cost_lines=[
+            {"label": "Condo in Whistler Village, one night", "cents": 54000, "split": "shared"},
+            {"label": "Van rental, two days", "cents": 21000, "split": "shared"},
+            {"label": "Gas", "cents": 4500, "split": "shared"},
+            {"label": "Lift ticket, Saturday", "cents": 14900, "split": "each"},
+        ],
+        itinerary=[
+            {"time": "Sat 6:00 am", "title": "Van leaves Waterfront Station", "detail": "Cordova St entrance"},
+            {"time": "Sat 8:30 am", "title": "First chair", "detail": "Lift tickets waiting at the gondola"},
+            {"time": "Sat 5:00 pm", "title": "Check in to the condo", "detail": "Dinner in the Village, pay your own"},
+            {"time": "Sun 3:00 pm", "title": "Drive home", "detail": "Back at Waterfront Station around 6 pm"},
         ],
     )
 

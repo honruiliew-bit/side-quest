@@ -216,7 +216,7 @@ export default function Home() {
         {missed.length > 0 && (
           <section aria-labelledby="missed-h" className="flex flex-col gap-6">
             <div>
-              <h2 id="missed-h" className="h2">Didn&apos;t take off</h2>
+              <h2 id="missed-h" className="h2">Grounded</h2>
               <p className="mt-1 text-[15px] text-muted">
                 Plans that didn&apos;t get enough people by the deadline. Every hold was released, so nobody paid.
               </p>

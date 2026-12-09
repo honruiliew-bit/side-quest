@@ -313,10 +313,10 @@ def test_sample_plans_cover_every_outcome():
 
     with session_scope() as db:
         plans = [q for q in db.query(Quest).all() if not q.tour and q.line_code != "JB"]
-        assert len(plans) == 12 and all(q.is_seed for q in plans)
+        assert len(plans) == 15 and all(q.is_seed for q in plans)
         assert "Hack Princeton" not in {q.title for q in plans}
         status = Counter("upcoming" if q.status in {"open", "on"} else q.status for q in plans)
-        assert status == {"completed": 6, "cancelled": 3, "upcoming": 3}
+        assert status == {"completed": 8, "cancelled": 4, "upcoming": 3}
         for q in plans:
             assert 3 <= len(q.memberships) <= q.max_people
             if q.status == "cancelled":
