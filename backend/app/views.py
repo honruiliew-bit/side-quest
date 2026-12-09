@@ -29,6 +29,9 @@ def user_out(u: User | None) -> dict | None:
 
 def quest_card(q: Quest) -> dict:
     people = seated(q)
+    # Everyone who placed a hold, including holds since released. A cancelled plan has nobody seated,
+    # so this is how many people it got before the deadline.
+    joined = [m for m in q.memberships if m.authorization_id and m.status not in {"pending", "abandoned", "failed"}]
     return {
         "id": q.id,
         "code": q.code,
@@ -53,7 +56,8 @@ def quest_card(q: Quest) -> dict:
         "lowest_cents": quest_price(q, q.max_people),
         "currency": q.currency,
         "host": user_out(q.host),
-        "faces": [user_out(m.user) for m in people][:q.max_people],
+        "joined_count": len(joined),
+        "faces": [user_out(m.user) for m in (people or (joined if q.status == "cancelled" else []))][:q.max_people],
         "tour": bool(q.tour),
         "trip_over": trip_ends_at(q) <= utcnow(),
     }

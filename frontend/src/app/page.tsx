@@ -73,6 +73,7 @@ export default function Home() {
   const listed = (quests ?? []).filter((q) => !q.tour);
   const upcoming = listed.filter((q) => ["open", "on", "locked"].includes(q.status) && !q.trip_over);
   const arrived = listed.filter((q) => q.status === "completed");
+  const missed = listed.filter((q) => q.status === "cancelled" && (q.joined_count ?? 0) > 0);
   const needle = where.trim().toLowerCase();
   const shown = upcoming.filter((q) => {
     const price = q.status === "locked" ? q.share_cents : q.hold_cents;
@@ -208,6 +209,20 @@ export default function Home() {
             </div>
             <div className="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {arrived.map((q) => <ListingCard key={q.id} q={q} />)}
+            </div>
+          </section>
+        )}
+
+        {missed.length > 0 && (
+          <section aria-labelledby="missed-h" className="flex flex-col gap-6">
+            <div>
+              <h2 id="missed-h" className="h2">Didn&apos;t take off</h2>
+              <p className="mt-1 text-[15px] text-muted">
+                Plans that didn&apos;t get enough people by the deadline. Every hold was released, so nobody paid.
+              </p>
+            </div>
+            <div className="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {missed.map((q) => <ListingCard key={q.id} q={q} />)}
             </div>
           </section>
         )}

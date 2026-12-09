@@ -45,6 +45,7 @@ export type QuestCard = {
   min_people: number;
   max_people: number;
   headcount: number;
+  joined_count?: number;
   standby_count: number;
   hold_cents: number;
   hold_fee_cents: number;

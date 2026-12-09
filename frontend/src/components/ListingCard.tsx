@@ -16,14 +16,15 @@ function statusText(q: QuestCard) {
     case "completed":
       return "Arrived";
     default:
-      return "Didn't run";
+      return "Cancelled";
   }
 }
 
 /** One quest in the grid: the ticket cover, then what, where, when and what it costs. */
 export function ListingCard({ q }: { q: QuestCard }) {
   const done = q.status === "completed";
-  const href = done || q.status === "locked" ? `/q/${q.id}` : `/join/${q.id}`;
+  const cancelled = q.status === "cancelled";
+  const href = done || cancelled || q.status === "locked" ? `/q/${q.id}` : `/join/${q.id}`;
   const price = q.status === "locked" || done ? q.share_cents : q.hold_cents;
   return (
     <Link href={href} className="group flex flex-col gap-3 no-underline">
@@ -45,7 +46,9 @@ export function ListingCard({ q }: { q: QuestCard }) {
         <p className="text-[14px] text-muted">{q.area}, hosted by {q.host.name}</p>
         <p className="tab text-[14px] text-muted">{dayShort(q.starts_at, q.tz)}, {clock(q.starts_at, q.tz)}</p>
         <p className="tab mt-1 text-[15px]">
-          {done ? (
+          {cancelled ? (
+            <><strong>{q.joined_count ?? 0} of {q.min_people}</strong> joined, each {money(q.hold_cents)} hold released</>
+          ) : done ? (
             <><strong>{money(price)}</strong> each, {q.headcount} went</>
           ) : q.status === "locked" ? (
             <><strong>{money(price)}</strong> each, final split</>
