@@ -16,7 +16,9 @@ type Session = {
   enterAdminMode: () => Promise<void>;
   exitAdminMode: () => void;
   signInAs: (persona: string) => Promise<void>;
-  signIn: (name: string, email: string) => Promise<void>;
+  /** Signs back in with email and password. Resolves to the person's name. */
+  signIn: (email: string, password: string) => Promise<string>;
+  register: (name: string, email: string, password: string) => Promise<void>;
   signOut: () => void;
   toast: (text: string, tone?: Toast["tone"]) => void;
 };
@@ -99,8 +101,15 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     remember(res.user);
   }, []);
 
-  const signIn = useCallback(async (name: string, email: string) => {
-    const res = await api<{ token: string; user: UserLite }>("/auth/signin", { method: "POST", json: { name, email } });
+  const signIn = useCallback(async (email: string, password: string) => {
+    const res = await api<{ token: string; user: UserLite }>("/auth/login", { method: "POST", json: { email, password } });
+    setToken(res.token);
+    remember(res.user);
+    return res.user.name;
+  }, []);
+
+  const register = useCallback(async (name: string, email: string, password: string) => {
+    const res = await api<{ token: string; user: UserLite }>("/auth/register", { method: "POST", json: { name, email, password } });
     setToken(res.token);
     remember(res.user);
   }, []);
@@ -163,8 +172,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, [becomeGuest, leaveAdminMode, toast]);
 
   const value = useMemo(
-    () => ({ config, user, personas, ready, adminMode, enterAdminMode, exitAdminMode: leaveAdminMode, signInAs, signIn, signOut, toast }),
-    [config, user, personas, ready, adminMode, enterAdminMode, leaveAdminMode, signInAs, signIn, signOut, toast],
+    () => ({ config, user, personas, ready, adminMode, enterAdminMode, exitAdminMode: leaveAdminMode, signInAs, signIn, register, signOut, toast }),
+    [config, user, personas, ready, adminMode, enterAdminMode, leaveAdminMode, signInAs, signIn, register, signOut, toast],
   );
 
   return (

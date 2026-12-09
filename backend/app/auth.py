@@ -1,4 +1,5 @@
-"""Lightweight sign-in. People sign in with name and email and stay that one person.
+"""Sign-in. People create an account with name, email and password, and sign back in with email and
+password. Each email is one account.
 
 Switching between the sample people only works in admin mode: a hidden toggle asks the server for an
 admin key, which it hands out whenever DEMO_MODE is on, and every persona switch or demo control
@@ -9,6 +10,11 @@ Tokens are HS256 JWTs signed with APP_SECRET.
 
 from __future__ import annotations
 
+import hashlib
+import hmac
+import secrets
+import time
+from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
 
 import jwt
@@ -98,7 +104,8 @@ def create_guest(db: Session) -> User:
 
 
 def get_or_create_user(db: Session, name: str, email: str, guest: User | None = None) -> User:
-    """Sign in by email. A guest creating a new account keeps their id, so their chats come along."""
+    """By email alone. Only for AI agents holding a spot over MCP: the person still approves on PayPal,
+    and can set a password later by creating an account with the same email."""
     email = email.strip().lower()
     u = db.scalar(select(User).where(User.email == email))
     if u and u.is_demo:
@@ -118,10 +125,95 @@ def get_or_create_user(db: Session, name: str, email: str, guest: User | None = 
     return u
 
 
+# --- Passwords --------------------------------------------------------------------------
+
+PASSWORD_MIN = 8
+_ITERATIONS = 240_000
+
+
+def hash_password(password: str) -> str:
+    salt = secrets.token_hex(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), _ITERATIONS).hex()
+    return f"pbkdf2_sha256${_ITERATIONS}${salt}${digest}"
+
+
+def check_password(password: str, stored: str | None) -> bool:
+    if not stored:
+        return False
+    try:
+        algo, iterations, salt, digest = stored.split("$")
+        if algo != "pbkdf2_sha256":
+            return False
+        mine = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), int(iterations)).hex()
+    except ValueError:
+        return False
+    return hmac.compare_digest(mine, digest)
+
+
+def _clean_email(email: str) -> str:
+    email = email.strip().lower()
+    if "@" not in email or "." not in email.split("@")[-1]:
+        raise HTTPException(422, "Enter a valid email address.")
+    if email.endswith("@guest.sidequest"):
+        raise HTTPException(422, "Enter your own email address.")
+    return email
+
+
+def register(db: Session, name: str, email: str, password: str, guest: User | None = None) -> User:
+    """A new account. One per email. A guest keeps their id, so their chats come along."""
+    email = _clean_email(email)
+    if len(password) < PASSWORD_MIN:
+        raise HTTPException(422, f"Use a password of at least {PASSWORD_MIN} characters.")
+    clean = name.strip()[:80]
+    if not clean:
+        raise HTTPException(422, "Enter your name.")
+    u = db.scalar(select(User).where(User.email == email))
+    if u and u.is_demo:
+        raise HTTPException(403, "That email belongs to a sample account. Use your own email.")
+    if u and u.password_hash:
+        raise HTTPException(409, "There's already an account with that email. Sign in instead.")
+    if u:
+        # Signed up by an AI agent with just an email: this is them setting a password.
+        u.name, u.password_hash = clean, hash_password(password)
+        db.flush()
+        return u
+    if guest is not None and guest.is_guest:
+        guest.name, guest.email, guest.is_guest = clean, email, False
+        guest.password_hash = hash_password(password)
+        db.flush()
+        return guest
+    count = db.query(User).count()
+    u = User(name=clean, email=email, color=COLORS[count % len(COLORS)], password_hash=hash_password(password))
+    db.add(u)
+    db.flush()
+    return u
+
+
+# Wrong passwords per email in the last 15 minutes. In memory: one server, and a restart only resets the count.
+_FAILS: defaultdict[str, deque] = defaultdict(deque)
+FAIL_LIMIT, FAIL_WINDOW = 8, 15 * 60
+
+
+def login(db: Session, email: str, password: str) -> User:
+    email = email.strip().lower()
+    now = time.monotonic()
+    fails = _FAILS[email]
+    while fails and now - fails[0] > FAIL_WINDOW:
+        fails.popleft()
+    if len(fails) >= FAIL_LIMIT:
+        raise HTTPException(429, "Too many tries. Wait 15 minutes and try again.")
+    u = db.scalar(select(User).where(User.email == email))
+    if not u or u.is_demo or not check_password(password, u.password_hash):
+        fails.append(now)
+        raise HTTPException(401, "That email and password don't match an account.")
+    fails.clear()
+    return u
+
+
 def require_account(user: User = Depends(require_user)) -> User:
     """For anything that moves money or is shown to other people."""
     if user.is_guest:
-        raise HTTPException(403, "Create an account first. It only takes your name and email.")
+        raise HTTPException(403, "Create an account first. It only takes a minute.")
     return user
 
 

@@ -16,9 +16,9 @@ from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from . import cases, engine, fees, seed as seeding
+from . import auth, cases, engine, fees, seed as seeding
 from .agent import builder, keeper, shopper
-from .auth import (ADMINS, PERSONAS, admin_mode_available, create_guest, ensure_personas, get_or_create_user,
+from .auth import (ADMINS, PERSONAS, admin_mode_available, create_guest, ensure_personas,
                    issue_admin_key, issue_token, optional_user, require_account, require_admin_mode, require_user)
 from .config import settings
 from .db import get_db
@@ -121,9 +121,15 @@ class DemoIn(BaseModel):
     persona: str
 
 
-class SignInIn(BaseModel):
+class RegisterIn(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     email: str = Field(min_length=3, max_length=200)
+    password: str = Field(min_length=1, max_length=200)
+
+
+class LoginIn(BaseModel):
+    email: str = Field(min_length=3, max_length=200)
+    password: str = Field(min_length=1, max_length=200)
 
 
 @router.post("/auth/admin")
@@ -159,14 +165,16 @@ def auth_guest(db: Session = Depends(get_db)):
     return {"token": issue_token(user), "user": user_out(user)}
 
 
-@router.post("/auth/signin")
-def auth_signin(body: SignInIn, current: User | None = Depends(optional_user), db: Session = Depends(get_db)):
-    if "@" not in body.email:
-        raise HTTPException(422, "Enter a valid email address.")
-    if body.email.strip().lower().endswith("@guest.sidequest"):
-        raise HTTPException(422, "Enter your own email address.")
-    user = get_or_create_user(db, body.name, body.email, guest=current)
+@router.post("/auth/register")
+def auth_register(body: RegisterIn, current: User | None = Depends(optional_user), db: Session = Depends(get_db)):
+    user = auth.register(db, body.name, body.email, body.password, guest=current)
     db.commit()
+    return {"token": issue_token(user), "user": user_out(user)}
+
+
+@router.post("/auth/login")
+def auth_login(body: LoginIn, db: Session = Depends(get_db)):
+    user = auth.login(db, body.email, body.password)
     return {"token": issue_token(user), "user": user_out(user)}
 
 

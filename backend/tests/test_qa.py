@@ -493,8 +493,11 @@ def test_switching_people_and_demo_controls_need_admin_mode(client):
     assert plain.post("/demo/reset").status_code == 403
     assert plain.post("/auth/demo", json={"persona": "kai"}, headers={"X-Admin-Key": "forged"}).status_code == 403
     # The sample people can't be claimed by typing their email, least of all Kai the admin.
-    assert plain.post("/auth/signin", json={"name": "Me", "email": "kai@sidequest.demo"}).status_code == 403
-    me = plain.post("/auth/signin", json={"name": "Real Person", "email": "real@example.com"}).json()
+    assert plain.post("/auth/register", json={"name": "Me", "email": "kai@sidequest.demo",
+                                              "password": "letmein123"}).status_code == 403
+    assert plain.post("/auth/login", json={"email": "kai@sidequest.demo", "password": "anything"}).status_code == 401
+    me = plain.post("/auth/register", json={"name": "Real Person", "email": "real@example.com",
+                                            "password": "hunter2hunter2"}).json()
     assert me["user"]["is_admin"] is False
 
 
@@ -513,11 +516,51 @@ def test_adventurer_browses_and_chats_but_needs_an_account_to_pay(client):
     r = plain.post(f"/quests/{qid}/holds", headers=guest)
     assert r.status_code == 403 and "account" in r.json()["detail"]
     # Creating the account keeps the same person, now with a name.
-    me = plain.post("/auth/signin", json={"name": "Robin", "email": "robin@example.com"}, headers=guest).json()
+    me = plain.post("/auth/register", json={"name": "Robin", "email": "robin@example.com", "password": "robin-pass-1"},
+                    headers=guest).json()
     assert me["user"]["id"] == g["user"]["id"] and me["user"]["name"] == "Robin" and me["user"]["is_guest"] is False
     acct = {"Authorization": f"Bearer {me['token']}"}
     assert plain.post(f"/quests/{qid}/holds", headers=acct).status_code == 200
-    assert plain.post("/auth/signin", json={"name": "x", "email": f"{g['user']['id']}@guest.sidequest"}).status_code == 422
+    assert plain.post("/auth/register", json={"name": "x", "email": f"{g['user']['id']}@guest.sidequest",
+                                              "password": "whatever-123"}).status_code == 422
+
+
+def test_accounts_use_email_and_password(client):
+    from fastapi.testclient import TestClient
+
+    from app.db import session_scope
+    from app.models import User
+    from main import app
+
+    plain = TestClient(app)
+    body = {"name": "Casey", "email": "Casey@Example.com", "password": "correct horse"}
+    made = plain.post("/auth/register", json=body).json()
+    with session_scope() as db:
+        stored = db.get(User, made["user"]["id"]).password_hash
+        assert stored.startswith("pbkdf2_sha256$") and "correct horse" not in stored
+
+    # One account per email, whatever the capitals.
+    again = plain.post("/auth/register", json={**body, "email": "casey@example.com", "name": "Other"})
+    assert again.status_code == 409 and "Sign in" in again.json()["detail"]
+    assert plain.post("/auth/register", json={**body, "email": "new@example.com", "password": "short"}).status_code == 422
+
+    back = plain.post("/auth/login", json={"email": "casey@example.com ", "password": "correct horse"}).json()
+    assert back["user"]["id"] == made["user"]["id"]
+    wrong = plain.post("/auth/login", json={"email": "casey@example.com", "password": "wrong horse"})
+    assert wrong.status_code == 401
+    assert plain.post("/auth/login", json={"email": "nobody@example.com", "password": "x"}).status_code == 401
+    for _ in range(8):
+        plain.post("/auth/login", json={"email": "casey@example.com", "password": "wrong"})
+    locked = plain.post("/auth/login", json={"email": "casey@example.com", "password": "correct horse"})
+    assert locked.status_code == 429
+
+    # Someone an AI agent signed up by email alone can set a password by creating the account.
+    from app.auth import get_or_create_user
+    with session_scope() as db:
+        get_or_create_user(db, "Pat", "pat@example.com")
+    claimed = plain.post("/auth/register", json={"name": "Pat", "email": "pat@example.com", "password": "pat-pass-99"})
+    assert claimed.status_code == 200
+    assert plain.post("/auth/login", json={"email": "pat@example.com", "password": "pat-pass-99"}).status_code == 200
 
 
 def test_admin_toggle_is_refused_when_demo_mode_is_off(client, monkeypatch):

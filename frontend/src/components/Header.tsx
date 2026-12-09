@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { useEffect, useRef, useState } from "react";
 import { useSession } from "@/lib/session";
+import { AccountForm } from "./AccountForm";
 import { Avatar } from "./Avatar";
 
 const NAV = [
@@ -52,12 +53,10 @@ export function Header() {
 
 /** Who you are. Switching between the sample people only happens in admin mode. */
 function AccountMenu() {
-  const { user, personas, adminMode, exitAdminMode, signInAs, signIn, signOut, toast } = useSession();
+  const { user, personas, adminMode, exitAdminMode, signInAs, signOut, toast } = useSession();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [resetting, setResetting] = useState(false);
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -198,26 +197,13 @@ function AccountMenu() {
               </button>
             </>
           ) : (
-            <form
-              className="flex flex-col gap-2"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                try {
-                  await signIn(name, email);
-                  setOpen(false);
-                } catch (err) {
-                  toast(err instanceof Error ? err.message : "Couldn't sign in.", "error");
-                }
-              }}
-            >
-              <p className="px-1 text-[14px] font-semibold">Welcome, Adventurer</p>
-              <p className="px-1 pb-1 text-[13px] text-muted">Look around as much as you like. You only need an account to hold a spot or host a quest.</p>
-              <label className="sr-only" htmlFor="si-name">Name</label>
-              <input id="si-name" className="field" placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} required autoComplete="name" />
-              <label className="sr-only" htmlFor="si-email">Email</label>
-              <input id="si-email" className="field" type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
-              <button className="btn btn-ink btn-sm" type="submit">Create account or sign in</button>
-            </form>
+            <AccountForm
+              bare
+              startWith="signin"
+              title="Welcome, Adventurer"
+              blurb="Look around as much as you like. You only need an account to hold a spot or host a quest."
+              onDone={() => setOpen(false)}
+            />
           )}
         </div>
       )}

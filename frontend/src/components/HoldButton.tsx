@@ -45,7 +45,7 @@ export function HoldButton({ q, onDone }: { q: QuestDetail; onDone: (q: QuestDet
     return (
       <AccountForm
         title="Create your account to hold your spot"
-        blurb="Just your name and email, so the group knows who's coming. Then you'll approve the hold with PayPal."
+        blurb="Your name, email and a password, so the group knows who's coming. Then you'll approve the hold with PayPal."
         submitLabel="Create account and continue"
       />
     );
