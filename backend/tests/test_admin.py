@@ -177,7 +177,7 @@ def test_seeded_admin_data_and_audit_tools(client):
     seeded = {c["quest"]["code"][:2]: c for c in cases}
     assert seeded["JB"]["status"] == "open" and seeded["JB"]["host_response"]
     assert seeded["SK"]["source"] == "paypal" and seeded["SK"]["quest"]["status"] == "completed"
-    assert seeded["HK"]["status"] == "resolved"
+    assert seeded["PH"]["status"] == "resolved"
     detail = client.get(f"/admin/cases/{seeded['JB']['id']}", headers=kai).json()
     assert detail["chat"] and detail["members"] and detail["money"]["escrow_cents"] > 0
     ov = client.get("/admin/overview", headers=kai).json()
@@ -303,3 +303,27 @@ def test_sample_data_version_and_thanksgiving_price():
         db.flush()
         assert sample_data_outdated(db) is True
         db.rollback()
+
+
+def test_sample_plans_cover_every_outcome():
+    from collections import Counter
+
+    from app.db import session_scope
+    from app.models import Quest
+
+    with session_scope() as db:
+        plans = [q for q in db.query(Quest).all() if not q.tour and q.line_code != "JB"]
+        assert len(plans) == 12 and all(q.is_seed for q in plans)
+        assert "Hack Princeton" not in {q.title for q in plans}
+        status = Counter("upcoming" if q.status in {"open", "on"} else q.status for q in plans)
+        assert status == {"completed": 6, "cancelled": 3, "upcoming": 3}
+        for q in plans:
+            assert 3 <= len(q.memberships) <= q.max_people
+            if q.status == "cancelled":
+                assert len(q.memberships) < q.min_people
+                assert {m.status for m in q.memberships} == {"released"} and not any(m.charged_cents for m in q.memberships)
+            if q.status == "completed":
+                assert all(m.status == "charged" and m.charged_cents <= m.hold_cents for m in q.memberships)
+        assert sum(1 for q in plans for m in q.memberships if m.invited_by) >= 5
+        hosts = Counter(q.host.name for q in plans)
+        assert all(hosts[name] <= 2 for name in ("Glenn", "Jessie", "Honrui"))

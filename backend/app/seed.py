@@ -1,7 +1,9 @@
-"""Starting data. Four upcoming quests at different stages, three finished ones (Glenn's Catskills
-ski trip, Xiaoyu's Thanksgiving dinner and Jessie's Hack Princeton weekend) so the host desk has a
-real history, and a few reports and a PayPal dispute so the admin page has work on it: one waiting
-on a decision, one PayPal dispute, one already decided."""
+"""Starting data: twelve plans in every state a group plan ends up in. Six ran (the minimum was
+reached, everyone was charged the final split and the host was paid), three never reached their
+minimum (cancelled at the deadline, every hold released, nobody charged) and three are open for
+joining. Plus the Jamaica Bay kayak trip, which ran today and waits on a report, and a PayPal
+dispute and an old resolved report, so the admin page has work on it. Every seeded quest has
+is_seed set; seeded people are is_demo and seeded holds are simulated."""
 
 from __future__ import annotations
 
@@ -12,18 +14,19 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import cases, engine, fees, pricing
+from .pricing import fmt
 from .auth import ensure_personas
 from .db import Base, engine as db_engine
 import secrets
 
-from .models import AuditLog, Case, CaseMessage, FeeSchedule, Invoice, LedgerEntry, Quest, User, utcnow
+from .models import AuditLog, Case, CaseMessage, FeeSchedule, Invoice, LedgerEntry, Message, Quest, User, utcnow
 from .paypal.gateway import gateway_for
 
 TZ = ZoneInfo("America/New_York")
 
 # Bump this whenever the sample data changes. On startup the API notices an older version and
 # replaces everything with the current sample data, once.
-SEED_VERSION = 4
+SEED_VERSION = 5
 SEED_ACTION = "sample_data"
 
 
@@ -39,10 +42,10 @@ def _next_weekday(weekday: int, min_days: int = 2) -> date:
     return d
 
 
-def _join(db: Session, quest: Quest, user: User):
+def _join(db: Session, quest: Quest, user: User, invited_by: User | None = None):
     """Seeded members are simulated holds, clearly marked as such in the money log."""
     m = engine.Membership(quest=quest, user=user, status="pending", provider="sim",
-                          hold_cents=engine.quest_hold(quest))
+                          hold_cents=engine.quest_hold(quest), invited_by=invited_by.id if invited_by else None)
     db.add(m)
     db.flush()
     auth = gateway_for("sim").card_authorization(m.hold_cents, quest.currency, m.id, "seed")
@@ -52,7 +55,7 @@ def _join(db: Session, quest: Quest, user: User):
 
 
 def _quest(db: Session, host: User, **kw) -> Quest:
-    q = Quest(number=engine.next_number(db), host_id=host.id, **kw)
+    q = Quest(number=engine.next_number(db), host_id=host.id, is_seed=True, **kw)
     if "fee_bps" not in kw:
         fees.apply_to(db, q)
     db.add(q)
@@ -172,61 +175,38 @@ def seed(db: Session) -> None:
     for who in ("maya", "priya", "theo", "sam", "jules", "noor"):
         _join(db, cb, p[who])
 
-    # 4. Locked, with someone on standby. Good for the swap demo. Ashley buys the ingredients up front.
-    hp = _quest(
-        db, p["ana"], line_code="HP",
-        title="Hotpot night and board games in Astoria", area="Astoria, Queens",
-        summary="Ashley does the grocery run, everyone eats. Four seats at the table, so the fifth person waits on standby.",
-        from_label="Astoria", to_label="Astoria", meet_point="Ashley's place, near Astoria Blvd station",
-        starts_at=_at(sun, 18), ends_at=_at(sun, 22, 30), join_by=now + timedelta(days=1),
-        min_people=3, max_people=4,
+    # 3. A road trip still filling up: four of the six it needs.
+    x = ensure_extras(db)
+    nh = _quest(
+        db, p["leo"], line_code="NH",
+        title="Overnight road trip to North Conway, New Hampshire", area="White Mountains, New Hampshire",
+        summary="We rent a passenger van in New York, drive to North Conway, stay one night in a cabin, and drive "
+                "the Kancamagus Highway on Saturday afternoon. Sunday morning is tax-free outlet shopping, and we "
+                "are back in the city by about 8 pm.",
+        from_label="New York", to_label="North Conway, NH",
+        meet_point="Columbus Circle, by the Maine Monument at the southwest corner of Central Park",
+        starts_at=_at(sat, 7), ends_at=_at(sun, 20),
+        join_by=max(_at(sat - timedelta(days=2), 21), now + timedelta(days=1)),
+        min_people=6, max_people=8,
         cost_lines=[
-            {"label": "Hotpot ingredients for four", "cents": 14000, "split": "shared"},
-            {"label": "Broth bases, sauces and drinks", "cents": 4000, "split": "shared"},
+            {"label": "12-passenger van rental, 2 days", "cents": 34000, "split": "shared"},
+            {"label": "Cabin in North Conway, 1 night", "cents": 48000, "split": "shared"},
+            {"label": "Gas for about 650 miles", "cents": 19000, "split": "shared"},
+            {"label": "Tolls both ways", "cents": 3000, "split": "shared"},
         ],
         itinerary=[
-            {"time": "6:00 pm", "title": "Doors open", "detail": "Ashley's place, near Astoria Blvd station"},
-            {"time": "6:30 pm", "title": "Hotpot", "detail": "Two broths, one spicy, one not"},
-            {"time": "8:30 pm", "title": "Board games", "detail": "Bring one if you have a favorite"},
+            {"time": "Sat 7:00 am", "title": "Meet and load the van", "detail": "Columbus Circle. Bring a small overnight bag and layers."},
+            {"time": "Sat 12:30 pm", "title": "Lunch in Concord", "detail": "Pay your own"},
+            {"time": "Sat 2:30 pm", "title": "Kancamagus Highway", "detail": "Pull-offs for views, and a short walk to Diana's Baths if the trail is clear"},
+            {"time": "Sat 5:00 pm", "title": "Check in at the cabin", "detail": "Groceries and dinner, pay your own"},
+            {"time": "Sun 11:30 am", "title": "Settlers Green outlets", "detail": "Tax-free shopping, about 90 minutes"},
+            {"time": "Sun 1:30 pm", "title": "Drive back to New York", "detail": "Back at Columbus Circle around 8 pm"},
         ],
     )
-    for who in ("ana", "dev", "sam", "maya", "leo"):
-        _join(db, hp, p[who])
-    db.refresh(hp)
-    engine.lock(db, hp, reason="Ashley locked the quest early.")
-    hp.join_by = now - timedelta(hours=2)
-
-    # 5. Completed last weekend, host paid out.
-    last_sat = sat - timedelta(days=7)
-    sk = _quest(
-        db, p["leo"], line_code="SK",
-        title="Catskills ski trip", area="Hunter, New York",
-        summary="A van up to Hunter Mountain for a full day on the slopes. Lift tickets and rentals sorted "
-                "before we leave. Home by ten.",
-        from_label="Midtown", to_label="Hunter, NY", meet_point="Rental counter on W 38th St",
-        starts_at=now + timedelta(days=1), ends_at=None, join_by=now + timedelta(hours=12),
-        min_people=4, max_people=5,
-        cost_lines=[
-            {"label": "Van rental", "cents": 20000, "split": "shared"},
-            {"label": "Gas and tolls", "cents": 9000, "split": "shared"},
-            {"label": "Lift ticket", "cents": 8900, "split": "each"},
-            {"label": "Ski or board rental", "cents": 5500, "split": "each"},
-        ],
-        itinerary=[
-            {"time": "6:00 am", "title": "Pick up the van", "detail": "Rental counter on W 38th St"},
-            {"time": "9:00 am", "title": "First chair", "detail": "Lift tickets and rentals waiting at the lodge"},
-            {"time": "12:30 pm", "title": "Lunch at the lodge", "detail": "Pay your own"},
-            {"time": "4:00 pm", "title": "Last run, then drive home", "detail": "Drop-offs in Midtown"},
-        ],
-    )
-    for who in ("leo", "hon", "jules", "noor", "theo"):
-        _join(db, sk, p[who])
-    db.refresh(sk)
-    engine.lock(db, sk, reason="Glenn locked the quest.")
-    engine.complete(db, sk)
-    sk.starts_at = _at(last_sat, 6)
-    sk.ends_at = _at(last_sat, 22)
-    sk.join_by = _at(last_sat - timedelta(days=2), 21)
+    _join(db, nh, p["leo"])
+    _join(db, nh, x["marcus"])
+    _join(db, nh, x["mia"], invited_by=x["marcus"])
+    _join(db, nh, p["jules"], invited_by=p["leo"])
     db.flush()
 
     seed_history(db, p)
@@ -236,43 +216,98 @@ def seed(db: Session) -> None:
     db.flush()
 
 
-def _past_trip(db: Session, host: User, members: list[User], *, days_ago: int, overage_each: int,
-               paid: set[str], reminded: dict[str, int] | None = None, hours: tuple[int, int] = (7, 20),
-               nights: int = 0, **kw) -> Quest:
-    """A finished quest with a settle up already sent. Invoices are simulated and labelled as such."""
-    now = datetime.now(TZ)
-    # A trip posted before launch pricing kept the beta terms: no fees.
+# Sample people who aren't switchable personas: hosts and guests from outside the core crowd.
+EXTRAS = [
+    ("henry", "Henry", "#F4C27A"), ("marcus", "Marcus", "#9EC9F5"), ("nadia", "Nadia", "#F5A3C7"),
+    ("daniel", "Daniel", "#A9D9A0"), ("sofia", "Sofia", "#FFC2A1"), ("ethan", "Ethan", "#C3B5F2"),
+    ("mia", "Mia", "#FFE08A"), ("tom", "Tom", "#9FDCD0"), ("omar", "Omar", "#F2B880"),
+    ("lena", "Lena", "#BFD4FF"), ("rachel", "Rachel", "#F7C6C0"),
+]
+
+
+def ensure_extras(db: Session) -> dict[str, User]:
+    out = {}
+    for key, name, color in EXTRAS:
+        u = db.get(User, f"usr_x_{key}")
+        if not u:
+            u = User(id=f"usr_x_{key}", name=name, email=f"{key}@sidequest.demo", color=color, is_demo=True)
+            db.add(u)
+        out[key] = u
+    db.flush()
+    return out
+
+
+def _era_fees(day: date) -> dict:
+    """A plan posted before launch pricing kept the beta terms: no fees."""
+    days_ago = (datetime.now(TZ).date() - day).days
     if days_ago + 9 > LAUNCH_DAYS_AGO:
-        kw = {**kw, "fee_bps": 0, "fee_fixed_cents": 0, "host_fee_bps": 0}
-    else:
-        s = fees.settings
-        kw = {**kw, "fee_bps": s.booking_fee_bps, "fee_fixed_cents": s.booking_fee_fixed_cents,
-              "host_fee_bps": s.host_fee_bps}
+        return {"fee_bps": 0, "fee_fixed_cents": 0, "host_fee_bps": 0}
+    s = fees.settings
+    return {"fee_bps": s.booking_fee_bps, "fee_fixed_cents": s.booking_fee_fixed_cents, "host_fee_bps": s.host_fee_bps}
+
+
+def _backdate_messages(db: Session, q: Quest, start: datetime, end: datetime) -> None:
+    """Spread the chat between posting and the deadline; lock, cancel and payout lines land where they happened."""
+    msgs = sorted(db.scalars(select(Message).where(Message.quest_id == q.id)), key=lambda m: m.created_at)
+    for i, msg in enumerate(msgs):
+        event = (msg.meta or {}).get("event")
+        if event in {"locked", "cancelled"}:
+            msg.created_at = end
+        elif event in {"completed", "paid_out", "payout"}:
+            msg.created_at = aware_dt(q.ends_at) + timedelta(days=1)
+        else:
+            msg.created_at = start + timedelta(hours=5 * i + 1)
+
+
+def _past_trip(db: Session, host: User, members: list[User], *, day: date, overage_each: int = 0,
+               paid: set[str] | None = None, reminded: dict[str, int] | None = None,
+               hours: tuple[int, int] = (7, 20), nights: int = 0, invited: dict[str, User] | None = None,
+               dropout: tuple[User, str] | None = None, **kw) -> Quest:
+    """A plan that ran: the minimum was reached, everyone was charged the final split and the host was paid.
+    With overage_each, the host also sent a settle up afterwards (invoices are simulated and labelled as such).
+    With dropout, one member pulled out on the day; their share was already captured, so nobody paid more."""
+    now = datetime.now(TZ)
+    kw = {**kw, **_era_fees(day)}
     if callable(kw.get("cost_lines")):
         kw["cost_lines"] = kw["cost_lines"](kw["fee_bps"], kw["fee_fixed_cents"])
     q = _quest(db, host, starts_at=now + timedelta(days=1), ends_at=None, join_by=now + timedelta(hours=12), **kw)
     for m in members:
-        _join(db, q, m)
+        _join(db, q, m, invited_by=(invited or {}).get(m.id))
     db.refresh(q)
     engine.lock(db, q, reason=f"{host.name} locked the quest.")
     engine.complete(db, q)
-    day = now.date() - timedelta(days=days_ago)
     q.starts_at, q.ends_at = _at(day, hours[0]), _at(day + timedelta(days=nights), hours[1])
     q.join_by = _at(day - timedelta(days=2), 21)
     q.created_at = q.starts_at - timedelta(days=9)
+    q.locked_at = q.join_by
+    q.completed_at = q.ends_at + timedelta(days=1)
     db.flush()
+    _backdate_messages(db, q, q.created_at, q.join_by)
+
+    if dropout:
+        who, line = dropout
+        m = next(m for m in q.memberships if m.user_id == who.id)
+        said = [
+            engine.say(db, q, line, role="user", user=who),
+            engine.say(db, q, f"{who.name} can't make it. Their {fmt(m.charged_cents)} share was already paid when "
+                              f"the quest locked, so the split stays the same for everyone else.",
+                       meta={"event": "dropout"}),
+        ]
+        for i, msg in enumerate(said):
+            msg.created_at = q.starts_at - timedelta(hours=3) + timedelta(minutes=2 * i)
+        db.flush()
 
     reminded = reminded or {}
-    for m in [m for m in q.memberships if m.status == "charged" and m.user_id != host.id]:
+    for m in [m for m in q.memberships if overage_each and m.status == "charged" and m.user_id != host.id]:
+        key = m.user.persona or m.user_id
         ref = "SIM-INV2-" + secrets.token_hex(6).upper()
         engine.log(db, q, "invoice", overage_each, membership=m, ref=ref, provider="sim",
                    note=f"Invoice sent to {m.user.name}: {q.code} shared cost overage")
         inv = Invoice(quest=q, user=m.user, membership_id=m.id, paypal_id=ref, cents=overage_each,
-                      item=f"{q.code} shared cost overage", provider="sim",
-                      reminders=reminded.get(m.user.persona or "", 0))
+                      item=f"{q.code} shared cost overage", provider="sim", reminders=reminded.get(key, 0))
         db.add(inv)
         db.flush()
-        if m.user.persona in paid:
+        if key in (paid or set()):
             engine.mark_invoice(db, inv, "paid")
             inv.paid_at = q.ends_at + timedelta(days=2)
 
@@ -289,22 +324,75 @@ def _past_trip(db: Session, host: User, members: list[User], *, days_ago: int, o
     return q
 
 
-def _last_thanksgiving(today: date) -> date:
-    """The most recent US Thanksgiving (fourth Thursday of November) at least five days back."""
-    for year in (today.year, today.year - 1):
-        nov1 = date(year, 11, 1)
-        day = nov1 + timedelta(days=(3 - nov1.weekday()) % 7 + 21)
-        if day <= today - timedelta(days=5):
-            return day
-    return day
-
-
-def _friday_before(day: date) -> date:
-    return day - timedelta(days=(day.weekday() - 4) % 7)
+def _cancelled_trip(db: Session, host: User, members: list[User], *, day: date, hours: tuple[int, int] = (18, 22),
+                    nights: int = 0, invited: dict[str, User] | None = None, **kw) -> Quest:
+    """A plan that never reached its minimum. At the deadline it cancelled itself and every hold was released,
+    so nobody was charged anything."""
+    now = datetime.now(TZ)
+    q = _quest(db, host, starts_at=now + timedelta(days=3), ends_at=None, join_by=now + timedelta(days=1),
+               **{**kw, **_era_fees(day)})
+    for m in members:
+        _join(db, q, m, invited_by=(invited or {}).get(m.id))
+    db.refresh(q)
+    engine.cancel(db, q, f"The deadline passed with {engine.headcount(q)} of {q.min_people}.")
+    q.starts_at, q.ends_at = _at(day, hours[0]), _at(day + timedelta(days=nights), hours[1])
+    q.join_by = _at(day - timedelta(days=2), 21)
+    q.created_at = q.join_by - timedelta(days=8)
+    q.cancelled_at = q.join_by
+    _backdate_messages(db, q, q.created_at, q.join_by)
+    for i, e in enumerate(db.scalars(select(LedgerEntry).where(LedgerEntry.quest_id == q.id))):
+        e.created_at = (q.join_by + timedelta(minutes=i)) if e.kind == "release" else q.created_at + timedelta(hours=6 * i + 2)
+    db.flush()
+    return q
 
 
 def seed_history(db: Session, p: dict[str, User]) -> None:
-    today = datetime.now(TZ).date()
+    x = ensure_extras(db)
+
+    # Completed: the minimum was reached and the plan ran.
+    _past_trip(
+        db, x["marcus"], [x["marcus"], x["mia"], x["tom"], x["omar"], p["jules"], p["hon"]],
+        day=date(2026, 11, 14), hours=(8, 21), invited={x["mia"].id: x["marcus"], x["tom"].id: x["mia"]},
+        dropout=(x["tom"], "Really sorry, my sister's flight got moved to tomorrow morning and I'm on airport duty. "
+                           "Have fun without me."),
+        line_code="PH", title="Road trip to Philadelphia: Eastern State and Reading Terminal",
+        area="Philadelphia, Pennsylvania",
+        summary="A van down the turnpike for a day in Philly: a timed tour of Eastern State Penitentiary, lunch at "
+                "Reading Terminal Market and the Christmas Village at City Hall. Home by nine.",
+        from_label="Midtown", to_label="Philadelphia, PA", meet_point="Penn Station, 8th Ave entrance",
+        min_people=5, max_people=7,
+        cost_lines=[
+            {"label": "Minivan rental, one day", "cents": 21000, "split": "shared"},
+            {"label": "Gas and turnpike tolls", "cents": 6600, "split": "shared"},
+            {"label": "Parking near City Hall", "cents": 3000, "split": "shared"},
+            {"label": "Eastern State Penitentiary timed entry", "cents": 2100, "split": "each"},
+        ],
+        itinerary=[
+            {"time": "8:00 am", "title": "Van leaves Penn Station", "detail": "8th Ave entrance"},
+            {"time": "10:30 am", "title": "Eastern State Penitentiary", "detail": "Timed entry and the audio tour"},
+            {"time": "1:00 pm", "title": "Lunch at Reading Terminal Market", "detail": "Pay your own"},
+            {"time": "3:00 pm", "title": "Christmas Village at City Hall", "detail": "Free to wander"},
+            {"time": "6:00 pm", "title": "Drive home", "detail": "Drop-offs in Midtown around 9 pm"},
+        ],
+    )
+    _past_trip(
+        db, p["ana"], [p["ana"], p["dev"], p["sam"], p["maya"]],
+        day=date(2026, 11, 21), hours=(18, 22),
+        dropout=(p["sam"], "Woke up with a fever, so I'm staying in tonight. Save me some of the spicy broth."),
+        line_code="HP", title="Hotpot night and board games in Astoria", area="Astoria, Queens",
+        summary="Ashley does the grocery run, everyone eats. Four seats at the table.",
+        from_label="Astoria", to_label="Astoria", meet_point="Ashley's place, near Astoria Blvd station",
+        min_people=3, max_people=4,
+        cost_lines=[
+            {"label": "Hotpot ingredients for four", "cents": 10000, "split": "shared"},
+            {"label": "Broth bases, sauces and drinks", "cents": 3200, "split": "shared"},
+        ],
+        itinerary=[
+            {"time": "6:00 pm", "title": "Doors open", "detail": "Ashley's place, near Astoria Blvd station"},
+            {"time": "6:30 pm", "title": "Hotpot", "detail": "Two broths, one spicy, one not"},
+            {"time": "8:30 pm", "title": "Board games", "detail": "Bring one if you have a favorite"},
+        ],
+    )
 
     def thanksgiving_costs(fee_bps: int, fee_fixed: int) -> list[dict]:
         """Groceries sized so each of the six pays exactly $35.23, whatever the fee terms."""
@@ -318,10 +406,10 @@ def seed_history(db: Session, p: dict[str, User]) -> None:
 
     _past_trip(
         db, p["priya"], [p[w] for w in ("priya", "maya", "dev", "leo", "hon", "noor")],
-        days_ago=(today - _last_thanksgiving(today)).days, overage_each=1100, paid={"maya", "dev", "noor"},
+        day=date(2026, 11, 26), overage_each=1100, paid={"maya", "dev", "noor"}, reminded={"hon": 2},
         hours=(15, 22),
         line_code="TG", title="Thanksgiving dinner", area="Upper West Side",
-        summary="Friendsgiving at Xiaoyu's: a 16 lb turkey, all the sides, and pie from the bakery down the block. "
+        summary="Thanksgiving at Xiaoyu's: a 16 lb turkey, all the sides, and pie from the bakery down the block. "
                 "Bring a bottle if you like.",
         from_label="Upper West Side", to_label="Upper West Side", meet_point="Xiaoyu's apartment, near 86th St station",
         min_people=5, max_people=6,
@@ -332,26 +420,112 @@ def seed_history(db: Session, p: dict[str, User]) -> None:
             {"time": "7:30 pm", "title": "Pie and board games", "detail": "Pumpkin and apple"},
         ],
     )
-    hack = _friday_before(today - timedelta(days=31))
     _past_trip(
-        db, p["maya"], [p[w] for w in ("maya", "priya", "jules", "theo", "ana")],
-        days_ago=(today - hack).days, overage_each=800, paid={"priya", "jules", "ana"}, reminded={"theo": 2},
-        hours=(15, 20), nights=2,
-        line_code="HK", title="Hack Princeton", area="Princeton, New Jersey",
-        summary="A van down to Princeton for the weekend hackathon. 36 hours of building, then a ride home on Sunday.",
-        from_label="Midtown", to_label="Princeton, NJ", meet_point="Penn Station, 8th Ave entrance",
-        min_people=4, max_people=5,
+        db, x["henry"], [x["henry"], x["rachel"], x["lena"], x["omar"], p["sam"], p["noor"], p["jules"], x["ethan"]],
+        day=date(2026, 11, 28), hours=(15, 21), invited={x["lena"].id: x["rachel"], p["jules"].id: p["sam"]},
+        line_code="BK", title="Friendsgiving dinner cooked together in Brooklyn", area="Brooklyn",
+        summary="We cook a full turkey dinner together in Henry's kitchen and sit down to eat around 6 pm. "
+                "Groceries and pies are paid up front, and everyone is out the door by 9:30 pm.",
+        from_label="Cobble Hill", to_label="Cobble Hill", meet_point="Cobble Hill Park, Clinton St and Verandah Pl",
+        min_people=6, max_people=10,
         cost_lines=[
-            {"label": "Van rental, three days", "cents": 27000, "split": "shared"},
-            {"label": "Gas, tolls and parking", "cents": 6000, "split": "shared"},
-            {"label": "Late-night snacks and coffee", "cents": 2500, "split": "each"},
+            {"label": "Groceries for turkey dinner and sides", "cents": 12800, "split": "shared"},
+            {"label": "Two pies from Four & Twenty Blackbirds", "cents": 3200, "split": "shared"},
         ],
         itinerary=[
-            {"time": "Fri 3:00 pm", "title": "Van leaves Penn Station", "detail": "8th Ave entrance"},
-            {"time": "Fri 5:30 pm", "title": "Check-in and opening ceremony", "detail": "Bring your student ID"},
-            {"time": "Fri 9:00 pm", "title": "Hacking starts", "detail": "36 hours"},
-            {"time": "Sun 9:00 am", "title": "Demos and judging", "detail": "Five minutes per team"},
-            {"time": "Sun 3:00 pm", "title": "Drive home", "detail": "Drop-offs in Midtown"},
+            {"time": "3:00 pm", "title": "Meet and walk over", "detail": "Cobble Hill Park, then Henry's apartment"},
+            {"time": "3:20 pm", "title": "Split up the cooking", "detail": "One person each on stuffing, mash, green beans, gravy and cranberry sauce"},
+            {"time": "6:00 pm", "title": "Dinner", "detail": "Bring your own drinks if you want something specific, pay your own"},
+            {"time": "7:30 pm", "title": "Pie and dishes", "detail": "Leftovers split into containers"},
+        ],
+    )
+    _past_trip(
+        db, x["nadia"], [x["nadia"], x["rachel"], x["tom"], x["mia"], x["daniel"], x["lena"], p["theo"]],
+        day=date(2026, 11, 29), hours=(14, 20), invited={x["mia"].id: x["tom"]},
+        line_code="JC", title="Friendsgiving potluck in Jersey City", area="Jersey City, New Jersey",
+        summary="Nadia roasts the turkey and makes the gravy, everyone brings one side. The turkey and drinks are "
+                "split up front.",
+        from_label="Journal Square", to_label="Jersey City, NJ", meet_point="Nadia's place, five minutes from Journal Square PATH",
+        min_people=4, max_people=8,
+        cost_lines=[
+            {"label": "Turkey and gravy", "cents": 7500, "split": "shared"},
+            {"label": "Wine and cider", "cents": 4200, "split": "shared"},
+        ],
+        itinerary=[
+            {"time": "2:00 pm", "title": "Doors open", "detail": "Bring your side ready to reheat"},
+            {"time": "4:00 pm", "title": "Dinner", "detail": "Turkey, gravy and everyone's sides"},
+            {"time": "6:00 pm", "title": "Pie and games", "detail": "Whoever brings pie picks the game"},
+        ],
+    )
+    _past_trip(
+        db, p["leo"], [p[w] for w in ("leo", "hon", "jules", "noor", "theo")],
+        day=date(2026, 12, 5), hours=(6, 22),
+        line_code="SK", title="Catskills ski trip", area="Hunter, New York",
+        summary="A van up to Hunter Mountain for a full day on the slopes. Lift tickets and rentals sorted "
+                "before we leave. Home by ten.",
+        from_label="Midtown", to_label="Hunter, NY", meet_point="Rental counter on W 38th St",
+        min_people=4, max_people=5,
+        cost_lines=[
+            {"label": "Van rental", "cents": 20000, "split": "shared"},
+            {"label": "Gas and tolls", "cents": 9000, "split": "shared"},
+            {"label": "Lift ticket", "cents": 8900, "split": "each"},
+            {"label": "Ski or board rental", "cents": 5500, "split": "each"},
+        ],
+        itinerary=[
+            {"time": "6:00 am", "title": "Pick up the van", "detail": "Rental counter on W 38th St"},
+            {"time": "9:00 am", "title": "First chair", "detail": "Lift tickets and rentals waiting at the lodge"},
+            {"time": "12:30 pm", "title": "Lunch at the lodge", "detail": "Pay your own"},
+            {"time": "4:00 pm", "title": "Last run, then drive home", "detail": "Drop-offs in Midtown"},
+        ],
+    )
+
+    # Never reached the minimum: cancelled at the deadline, every hold released, nobody charged.
+    _cancelled_trip(
+        db, x["sofia"], [x["sofia"], x["lena"], x["rachel"]],
+        day=date(2026, 11, 14), hours=(10, 16), nights=1, invited={x["rachel"].id: x["sofia"]},
+        line_code="KG", title="Hudson Valley farmhouse Airbnb weekend", area="Hudson Valley",
+        summary="A farmhouse near Kingston for one night: a fire pit, a long dinner and a slow Sunday morning.",
+        from_label="Midtown", to_label="Kingston, NY", meet_point="Rental counter on W 38th St",
+        min_people=5, max_people=6,
+        cost_lines=[
+            {"label": "Farmhouse Airbnb, one night", "cents": 62000, "split": "shared"},
+            {"label": "SUV rental, two days", "cents": 18000, "split": "shared"},
+            {"label": "Gas", "cents": 4000, "split": "shared"},
+        ],
+        itinerary=[
+            {"time": "Sat 10:00 am", "title": "Pick up the car", "detail": "Rental counter on W 38th St"},
+            {"time": "Sat 1:00 pm", "title": "Check in", "detail": "Groceries on the way, pay your own"},
+            {"time": "Sun 4:00 pm", "title": "Drive home", "detail": "Drop-offs in Midtown"},
+        ],
+    )
+    _cancelled_trip(
+        db, x["daniel"], [x["daniel"], x["omar"], x["ethan"]],
+        day=date(2026, 11, 27), hours=(17, 22), invited={x["ethan"].id: x["daniel"]},
+        line_code="HB", title="Friendsgiving in Hoboken", area="Hoboken, New Jersey",
+        summary="The day after Thanksgiving: Daniel cooks a turkey, the group splits the groceries and the wine.",
+        from_label="Hoboken", to_label="Hoboken", meet_point="Daniel's place, near Hoboken Terminal",
+        min_people=6, max_people=8,
+        cost_lines=[
+            {"label": "Turkey and groceries", "cents": 9600, "split": "shared"},
+            {"label": "Wine and cider", "cents": 3600, "split": "shared"},
+        ],
+        itinerary=[
+            {"time": "5:00 pm", "title": "Doors open", "detail": "Near Hoboken Terminal"},
+            {"time": "6:30 pm", "title": "Dinner", "detail": "Turkey, stuffing and pie"},
+        ],
+    )
+    _cancelled_trip(
+        db, x["ethan"], [x["ethan"], x["daniel"], p["sam"], x["mia"]],
+        day=date(2026, 12, 3), hours=(19, 22), invited={x["mia"].id: x["ethan"]},
+        line_code="ER", title="Escape room night in Midtown", area="Midtown Manhattan",
+        summary="A private booking of the hardest room in the house for six to eight, then dinner nearby.",
+        from_label="Midtown", to_label="Midtown", meet_point="Lobby of the escape room on W 37th St",
+        min_people=6, max_people=8,
+        cost_lines=[{"label": "Private escape room booking", "cents": 21600, "split": "shared"}],
+        itinerary=[
+            {"time": "7:00 pm", "title": "Check in", "detail": "Lobby on W 37th St"},
+            {"time": "7:15 pm", "title": "Escape room", "detail": "60 minutes"},
+            {"time": "8:30 pm", "title": "Dinner nearby", "detail": "Pay your own"},
         ],
     )
 
@@ -438,26 +612,26 @@ def seed_cases(db: Session, p: dict[str, User]) -> None:
             d.created_at = now - timedelta(days=1, hours=4)
             _backdate(db, d.id, d.created_at)
 
-    # 3. Decided weeks ago: a late van, but the weekend ran in full.
-    ck = db.scalar(select(Quest).where(Quest.line_code == "HK", Quest.tour.isnot(True)))
-    theo = next((m for m in ck.memberships if m.user_id == p["theo"].id), None) if ck else None
-    if theo:
-        when = aware_dt(ck.ends_at) + timedelta(hours=3)
-        old = Case(quest_id=ck.id, membership_id=theo.id, opened_by=p["theo"].id, source="member", provider="sim",
-                   reason="The van was 40 minutes late, so we missed team formation at check-in.",
-                   disputed_cents=theo.charged_cents, status="resolved", decision="release",
-                   host_response="The rental counter had the van late. I messaged the organizers and we still made "
-                                 "the opening ceremony.",
+    # 3. Decided weeks ago: a late van, but the day ran in full.
+    ph = db.scalar(select(Quest).where(Quest.line_code == "PH", Quest.tour.isnot(True)))
+    omar = next((m for m in ph.memberships if m.user.name == "Omar"), None) if ph else None
+    if omar:
+        when = aware_dt(ph.ends_at) + timedelta(hours=3)
+        old = Case(quest_id=ph.id, membership_id=omar.id, opened_by=omar.user_id, source="member", provider="sim",
+                   reason="The van was 40 minutes late, so we missed our timed entry at Eastern State.",
+                   disputed_cents=omar.charged_cents, status="resolved", decision="release",
+                   host_response="The rental counter had the van late. I called Eastern State from the road and "
+                                 "they moved all six of us to the next tour.",
                    host_responded_at=when + timedelta(hours=2),
-                   resolution_note="Late pickup, but the weekend ran in full and nobody missed a paid stop. "
-                                   "Payout released.",
+                   resolution_note="Late pickup, but the group was moved to the next tour and nobody missed a paid "
+                                   "stop. Payout released.",
                    resolved_by=p["kai"].id, resolved_at=when + timedelta(hours=6), created_at=when)
         db.add(old)
         db.flush()
-        db.add(AuditLog(actor_id=p["theo"].id, action="case_opened", target=old.id, created_at=when,
-                        summary=f"Karthik reported a problem on {ck.code}: {old.reason}"))
+        db.add(AuditLog(actor_id=omar.user_id, action="case_opened", target=old.id, created_at=when,
+                        summary=f"Omar reported a problem on {ph.code}: {old.reason}"))
         db.add(AuditLog(actor_id=p["kai"].id, action="case_resolved", target=old.id, created_at=old.resolved_at,
-                        summary=f"Kai resolved a report on {ck.code}: released the payout. {old.resolution_note}",
+                        summary=f"Kai resolved a report on {ph.code}: released the payout. {old.resolution_note}",
                         detail={"decision": "release"}))
     db.flush()
 

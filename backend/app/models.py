@@ -88,6 +88,8 @@ class Quest(Base):
     tz: Mapped[str] = mapped_column(String(40), default="America/New_York")
     # Set on copies made by the guided demo, so the UI can show the walkthrough.
     tour: Mapped[bool | None] = mapped_column(Boolean, nullable=True, default=False)
+    # Sample data loaded by the seed, so it stays distinguishable from quests real people posted.
+    is_seed: Mapped[bool | None] = mapped_column(Boolean, nullable=True, default=False)
     # Escrow: the payout releases on its own after the trip unless a member reports a problem.
     payout_paused_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     payout_paused_by: Mapped[str | None] = mapped_column(String(40), nullable=True)
@@ -150,11 +152,13 @@ class Membership(Base):
     # The booking fee inside charged_cents. Sidequest keeps it unless the charge is fully refunded.
     fee_cents: Mapped[int | None] = mapped_column(Integer, nullable=True)
     seat: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # The member whose invite link brought this person in, if any.
+    invited_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(TZDateTime(), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(TZDateTime(), default=utcnow, onupdate=utcnow)
 
     quest: Mapped[Quest] = relationship(back_populates="memberships")
-    user: Mapped[User] = relationship(lazy="joined")
+    user: Mapped[User] = relationship(lazy="joined", foreign_keys=[user_id])
 
 
 class LedgerEntry(Base):

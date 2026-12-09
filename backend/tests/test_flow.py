@@ -43,7 +43,7 @@ def login(client, persona):
     return {"Authorization": f"Bearer {r.json()['token']}"}
 
 
-SEEDED = {"BM": "BM-0417", "CB": "CB-0418", "HP": "HP-0419", "SK": "SK-0420"}
+SEEDED = {"BM": "BM-0417", "CB": "CB-0418", "NH": "NH-0419", "SK": "SK-0425"}
 
 
 def quest_by_code(client, prefix):
@@ -217,7 +217,22 @@ def test_proposal_runs_once_and_duplicates_collapse(client):
     from app.models import Quest
     from app import engine
 
-    hp = quest_by_code(client, "HP")
+    from datetime import datetime, timedelta
+    from app.auth import ensure_personas
+    from app.seed import _join, _quest
+
+    # A locked hotpot night: four seats taken and Glenn waiting on standby.
+    with session_scope() as db:
+        p = ensure_personas(db)
+        now = datetime.now().astimezone()
+        q = _quest(db, p["ana"], line_code="HP", title="Hotpot night", area="Astoria", min_people=3, max_people=4,
+                   starts_at=now + timedelta(days=3), join_by=now + timedelta(days=1),
+                   cost_lines=[{"label": "Hotpot ingredients", "cents": 14000, "split": "shared"}])
+        for who in ("ana", "dev", "sam", "maya", "leo"):
+            _join(db, q, p[who])
+        db.refresh(q)
+        engine.lock(db, q)
+        hp = {"id": q.id}
     with session_scope() as db:
         q = db.get(Quest, hp["id"])
         dev = [m for m in q.memberships if m.user.persona == "dev"][0]

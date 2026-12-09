@@ -247,11 +247,10 @@ def test_host_desk_tracks_who_still_owes(client):
     again = client.post(f"/invoices/{leo_due['id']}/remind", json=note, headers=xiaoyu)
     assert again.status_code == 400 and "12 hours" in again.json()["detail"]
 
-    # Jessie's Hack Princeton weekend: Karthik has been reminded twice already.
-    jessie = client.get("/me/books", headers=login(client, "maya")).json()
-    assert "Hack Princeton" in {q["title"] for q in jessie["quests"]}
-    theo_due = next(d for d in jessie["dues"] if d["status"] == "Open" and d["person"] == "Karthik")
-    assert theo_due["reminders"] == 2 and theo_due["can_remind"] is True
+    # Honrui has been reminded twice already, and can still get another nudge.
+    books = client.get("/me/books", headers=xiaoyu).json()
+    hon_due = next(d for d in books["dues"] if d["status"] == "Open" and d["person"] == "Honrui")
+    assert hon_due["reminders"] == 2 and hon_due["can_remind"] is True
 
 
 def test_invoice_paid_webhook_and_studio_proxy(client):
