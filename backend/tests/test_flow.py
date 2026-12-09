@@ -81,18 +81,18 @@ def test_full_lifecycle(client):
     assert client.post(f"/holds/{hold['membership_id']}/confirm", json={}, headers=leo).status_code == 200
 
     # Two more join, the share drops.
-    hon = login(client, "hon")
-    d = client.post(f"/demo/quests/{qid}/crowd", json={"count": 2}, headers=hon).json()
+    host = login(client, "dev")  # Jerome hosts Blue Mountain
+    d = client.post(f"/demo/quests/{qid}/crowd", json={"count": 2}, headers=host).json()
     assert d["headcount"] == 7 and d["share_cents"] == 32372
 
     # One more goes to standby.
-    d = client.post(f"/demo/quests/{qid}/crowd", json={"count": 1}, headers=hon).json()
+    d = client.post(f"/demo/quests/{qid}/crowd", json={"count": 1}, headers=host).json()
     assert len(d["standby"]) == 1
     standby_name = d["standby"][0]["user"]["name"]
 
     # Only the host can lock.
     assert client.post(f"/quests/{qid}/lock", headers=leo).status_code == 403
-    d = client.post(f"/quests/{qid}/lock", headers=hon).json()
+    d = client.post(f"/quests/{qid}/lock", headers=host).json()
     assert d["status"] == "locked" and d["stage"] == 3
     charged = [s["member"] for s in d["seats"] if s["member"]]
     assert all(m["status"] == "charged" and m["charged_cents"] == 32372 for m in charged)
@@ -106,12 +106,12 @@ def test_full_lifecycle(client):
 
     # Glenn can't approve their own refund.
     assert client.post(f"/proposals/{pending[0]['id']}/decide", json={"approve": True}, headers=leo).status_code == 403
-    d = client.post(f"/proposals/{pending[0]['id']}/decide", json={"approve": True}, headers=hon).json()
+    d = client.post(f"/proposals/{pending[0]['id']}/decide", json={"approve": True}, headers=host).json()
     # The host's yes isn't enough: the person on standby has to agree to pay before anything moves.
     assert [p for p in d["proposals"] if p["id"] == pending[0]["id"]][0]["status"] == "offered"
     assert d["money"]["refunded_cents"] == 0 and standby_name not in [s["member"]["user"]["name"] for s in d["seats"] if s["member"]]
     pid = pending[0]["id"]
-    assert client.post(f"/proposals/{pid}/seat", json={"accept": True}, headers=hon).status_code == 403
+    assert client.post(f"/proposals/{pid}/seat", json={"accept": True}, headers=host).status_code == 403
     d = client.post(f"/proposals/{pid}/seat", json={"accept": True}, headers=login(client, standby_name.lower())).json()
     assert [p for p in d["proposals"] if p["id"] == pid][0]["status"] == "executed"
     names = [s["member"]["user"]["name"] for s in d["seats"] if s["member"]]
@@ -119,18 +119,18 @@ def test_full_lifecycle(client):
     assert d["money"]["refunded_cents"] == 32372
 
     # Costs ran over by $35. Settle up becomes PayPal invoices through the Agent Toolkit.
-    d = client.post(f"/quests/{qid}/settle", json={"actual_shared_cents": 63500}, headers=hon).json()
+    d = client.post(f"/quests/{qid}/settle", json={"actual_shared_cents": 63500}, headers=host).json()
     settle = [p for p in d["proposals"] if p["status"] == "pending"][0]
     assert all(a["type"] == "invoice" for a in settle["actions"]) and len(settle["actions"]) == 7
-    d = client.post(f"/proposals/{settle['id']}/decide", json={"approve": True}, headers=hon).json()
+    d = client.post(f"/proposals/{settle['id']}/decide", json={"approve": True}, headers=host).json()
     assert sum(1 for e in d["ledger"] if e["kind"] == "invoice") == 7
-    dues = [x for x in client.get("/me/books", headers=hon).json()["dues"] if x["quest_id"] == qid]
+    dues = [x for x in client.get("/me/books", headers=host).json()["dues"] if x["quest_id"] == qid]
     assert len(dues) == 7 and all(x["status"] == "Open" and x["can_remind"] for x in dues)
 
     # The host can't take the money before the trip. It releases on its own after the dispute window.
-    early = client.post(f"/quests/{qid}/complete", headers=hon)
+    early = client.post(f"/quests/{qid}/complete", headers=host)
     assert early.status_code == 409 and "on its own" in early.json()["detail"]
-    d = client.post(f"/demo/quests/{qid}/payout", headers=hon).json()
+    d = client.post(f"/demo/quests/{qid}/payout", headers=host).json()
     assert d["status"] == "completed" and d["stage"] == 4
     payout = [e for e in d["ledger"] if e["kind"] == "payout"][0]
     assert payout["cents"] == 32372 * 7 - 32372 + 32372  # refund for Glenn, charge for the standby swap

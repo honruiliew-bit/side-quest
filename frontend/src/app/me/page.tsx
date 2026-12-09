@@ -211,7 +211,7 @@ export default function MyMoney() {
             {adminMode && (
               <div className="panel flex flex-wrap items-center justify-between gap-4 p-5">
                 <span className="text-[15px]">Hosts get a desk with every payment, who still owes them, and Claude to chase it.</span>
-                <button className="btn btn-ink" onClick={() => signInAs("hon")}>See Honrui's host desk</button>
+                <button className="btn btn-ink" onClick={() => signInAs("priya")}>See Xiaoyu's host desk</button>
               </div>
             )}
           </section>

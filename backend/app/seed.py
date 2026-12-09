@@ -26,7 +26,7 @@ TZ = ZoneInfo("America/New_York")
 
 # Bump this whenever the sample data changes. On startup the API notices an older version and
 # replaces everything with the current sample data, once.
-SEED_VERSION = 6
+SEED_VERSION = 7
 SEED_ACTION = "sample_data"
 
 
@@ -118,7 +118,7 @@ def seed(db: Session) -> None:
 
     # 1. The featured quest. 4 of 5, one more and it's on.
     bm = _quest(
-        db, p["hon"], line_code="BM",
+        db, p["dev"], line_code="BM",
         title="Blue Mountain ski and snowboard weekend", area="Blue Mountain, Ontario",
         summary="A van up from Toronto on Saturday morning, two days on the slopes and a night in a chalet by "
                 "the Village. Back in the city Sunday evening.",
@@ -143,7 +143,7 @@ def seed(db: Session) -> None:
             {"time": "Sun 4:00 pm", "title": "Drive back to Toronto", "detail": "Drop-offs at Union Station"},
         ],
     )
-    for who in ("hon", "maya", "dev", "priya"):
+    for who in ("dev", "hon", "maya", "priya"):
         _join(db, bm, p[who])
     engine.say(db, bm, "Is there somewhere to keep boards overnight?", role="user", user=p["priya"])
     engine.say(db, bm, "Yes, Xiaoyu. The chalet has a ski room with racks for boards and skis. I added that to the "
@@ -151,7 +151,7 @@ def seed(db: Session) -> None:
 
     # 2. Tipped, with room to get cheaper. The cabin and the van have to be booked before the weekend.
     cb = _quest(
-        db, p["maya"], line_code="CB",
+        db, p["noor"], line_code="CB",
         title="Catskills cabin weekend: hot tub and a fire pit", area="Phoenicia, NY",
         summary="A minivan up on Saturday, one night in a cabin that sleeps eight, dinner cooked together. Home Sunday evening.",
         from_label="Midtown", to_label="Phoenicia, NY", meet_point="Rental counter on W 38th St",
@@ -172,21 +172,22 @@ def seed(db: Session) -> None:
             {"time": "Sun 3:00 pm", "title": "Check out and drive home", "detail": "Drop-offs in Midtown"},
         ],
     )
-    for who in ("maya", "priya", "theo", "sam", "jules", "noor"):
+    for who in ("noor", "maya", "priya", "theo", "sam", "jules"):
         _join(db, cb, p[who])
 
-    # 3. A road trip still filling up: four of the six it needs.
+    # 3. A road trip the weekend after, still filling up: four of the six it needs.
     x = ensure_extras(db)
+    nsat, nsun = sat + timedelta(days=7), sun + timedelta(days=7)
     nh = _quest(
-        db, p["leo"], line_code="NH",
+        db, p["jules"], line_code="NH",
         title="Overnight road trip to North Conway, New Hampshire", area="White Mountains, New Hampshire",
         summary="We rent a passenger van in New York, drive to North Conway, stay one night in a cabin, and drive "
                 "the Kancamagus Highway on Saturday afternoon. Sunday morning is tax-free outlet shopping, and we "
                 "are back in the city by about 8 pm.",
         from_label="New York", to_label="North Conway, NH",
         meet_point="Columbus Circle, by the Maine Monument at the southwest corner of Central Park",
-        starts_at=_at(sat, 7), ends_at=_at(sun, 20),
-        join_by=max(_at(sat - timedelta(days=2), 21), now + timedelta(days=1)),
+        starts_at=_at(nsat, 7), ends_at=_at(nsun, 20),
+        join_by=_at(nsat - timedelta(days=2), 21),
         min_people=6, max_people=8,
         cost_lines=[
             {"label": "12-passenger van rental, 2 days", "cents": 34000, "split": "shared"},
@@ -203,10 +204,10 @@ def seed(db: Session) -> None:
             {"time": "Sun 1:30 pm", "title": "Drive back to New York", "detail": "Back at Columbus Circle around 8 pm"},
         ],
     )
-    _join(db, nh, p["leo"])
+    _join(db, nh, p["jules"])
     _join(db, nh, x["marcus"])
     _join(db, nh, x["mia"], invited_by=x["marcus"])
-    _join(db, nh, p["jules"], invited_by=p["leo"])
+    _join(db, nh, p["leo"], invited_by=p["jules"])
     db.flush()
 
     seed_history(db, p)
