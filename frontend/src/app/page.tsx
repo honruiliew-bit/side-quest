@@ -168,7 +168,7 @@ export default function Home() {
       <main className="mx-auto flex max-w-page flex-col gap-16 px-4 pt-8 sm:px-10">
         <section id="listings" aria-labelledby="listings-h" className="flex scroll-mt-24 flex-col gap-6">
           <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <h2 id="listings-h" className="h2">{filtering ? `${shown.length} ${shown.length === 1 ? "quest" : "quests"} match` : "Upcoming quests"}</h2>
+            <h2 id="listings-h" className="h2">{filtering ? `${shown.length} ${shown.length === 1 ? "quest" : "quests"} match` : "Departure hall"}</h2>
             {filtering && (
               <button
                 type="button"
@@ -204,7 +204,7 @@ export default function Home() {
         {arrived.length > 0 && (
           <section aria-labelledby="arrived-h" className="flex flex-col gap-6">
             <div>
-              <h2 id="arrived-h" className="h2">Recently arrived</h2>
+              <h2 id="arrived-h" className="h2">Arrival hall</h2>
               <p className="mt-1 text-[15px] text-muted">Trips that ran, with what each person really paid.</p>
             </div>
             <div className="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
