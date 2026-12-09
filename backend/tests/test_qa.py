@@ -231,20 +231,20 @@ def test_host_desk_tracks_who_still_owes(client):
     assert books["hosting"] is True
     assert "Thanksgiving dinner" in {q["title"] for q in books["quests"]}
     open_dues = [d for d in books["dues"] if d["status"] == "Open"]
-    assert {d["person"] for d in open_dues} == {"Glenn", "Honrui"}
+    assert {d["person"] for d in open_dues} == {"Karthik", "Honrui"}
     assert all(d["source"] == "Simulated" for d in books["dues"])
     assert any(r["event"] == "Invoice paid" for r in books["ledger"])
 
     # Members only see their own invoices.
-    leo = client.get("/me/books", headers=login(client, "leo")).json()
-    assert {d["person"] for d in leo["dues"]} == {"Glenn"}
+    theo = client.get("/me/books", headers=login(client, "theo")).json()
+    assert {d["person"] for d in theo["dues"]} == {"Karthik"}
 
-    leo_due = next(d for d in open_dues if d["person"] == "Glenn")
-    note = {"subject": "Thanksgiving groceries", "note": "Hey Glenn, just a heads-up on the $11 for groceries."}
-    assert client.post(f"/invoices/{leo_due['id']}/remind", json=note, headers=login(client, "leo")).status_code == 403
-    r = client.post(f"/invoices/{leo_due['id']}/remind", json=note, headers=xiaoyu)
+    theo_due = next(d for d in open_dues if d["person"] == "Karthik")
+    note = {"subject": "Thanksgiving groceries", "note": "Hey Karthik, just a heads-up on the $11 for groceries."}
+    assert client.post(f"/invoices/{theo_due['id']}/remind", json=note, headers=login(client, "theo")).status_code == 403
+    r = client.post(f"/invoices/{theo_due['id']}/remind", json=note, headers=xiaoyu)
     assert r.status_code == 200 and r.json()["reminders"] == 1
-    again = client.post(f"/invoices/{leo_due['id']}/remind", json=note, headers=xiaoyu)
+    again = client.post(f"/invoices/{theo_due['id']}/remind", json=note, headers=xiaoyu)
     assert again.status_code == 400 and "12 hours" in again.json()["detail"]
 
     # Honrui has been reminded twice already, and can still get another nudge.

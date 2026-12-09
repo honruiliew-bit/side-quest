@@ -69,7 +69,7 @@ def _handler(request: httpx.Request) -> httpx.Response:
     if turn == 1:
         return httpx.Response(200, json=_msg([
             {"type": "tool_use", "id": "tu_3", "name": "leave_quest", "input": {"reason": "sick"}}], "tool_use"))
-    return httpx.Response(200, json=_msg([{"type": "text", "text": "Done, Jessie. Your $81.00 hold was released."}], "end_turn"))
+    return httpx.Response(200, json=_msg([{"type": "text", "text": "Done, Xiaoyu. Your $81.00 hold was released."}], "end_turn"))
 
 
 def test_agent_loop_over_the_real_sdk():
@@ -79,11 +79,12 @@ def test_agent_loop_over_the_real_sdk():
         seed(db)
     with session_scope() as db:
         q = db.scalar(select(Quest).where(Quest.line_code == "BM"))
-        member = db.scalar(select(User).where(User.persona == "maya"))
+        member = db.scalar(select(User).where(User.persona == "priya"))
         out = keeper.reply(db, q, member, "I'm sick, can't make it Saturday")
         assert out["tools"] == ["get_quest_state", "paypal_get_order_details", "leave_quest"]
-        assert out["body"].startswith("Done, Jessie")
-        assert all(m.user_id != member.id or m.status == "released" for m in q.memberships)
+        assert out["body"].startswith("Done, Xiaoyu")
+        mine = [m for m in q.memberships if m.user_id == member.id]
+        assert mine and all(m.status == "released" for m in mine)
 
     # Second request carries the assistant turn and both tool results, the second one an error.
     second = REQUESTS[1]["messages"]

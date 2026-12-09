@@ -327,3 +327,7 @@ def test_sample_plans_cover_every_outcome():
         assert sum(1 for q in plans for m in q.memberships if m.invited_by) >= 5
         hosts = Counter(q.host.name for q in plans)
         assert all(hosts[name] <= 2 for name in ("Glenn", "Jessie", "Honrui"))
+        # The team shows up in exactly one plan each.
+        team = Counter(m.user.name for q in db.query(Quest).filter(Quest.tour.isnot(True)) for m in q.memberships
+                       if m.user.name in {"Glenn", "Jessie", "Honrui"})
+        assert team == {"Glenn": 1, "Jessie": 1, "Honrui": 1}

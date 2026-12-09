@@ -26,7 +26,7 @@ TZ = ZoneInfo("America/New_York")
 
 # Bump this whenever the sample data changes. On startup the API notices an older version and
 # replaces everything with the current sample data, once.
-SEED_VERSION = 7
+SEED_VERSION = 8
 SEED_ACTION = "sample_data"
 
 
@@ -143,7 +143,7 @@ def seed(db: Session) -> None:
             {"time": "Sun 4:00 pm", "title": "Drive back to Toronto", "detail": "Drop-offs at Union Station"},
         ],
     )
-    for who in ("dev", "hon", "maya", "priya"):
+    for who in ("dev", "priya", "theo", "ana"):
         _join(db, bm, p[who])
     engine.say(db, bm, "Is there somewhere to keep boards overnight?", role="user", user=p["priya"])
     engine.say(db, bm, "Yes, Xiaoyu. The chalet has a ski room with racks for boards and skis. I added that to the "
@@ -207,7 +207,7 @@ def seed(db: Session) -> None:
     _join(db, nh, p["jules"])
     _join(db, nh, x["marcus"])
     _join(db, nh, x["mia"], invited_by=x["marcus"])
-    _join(db, nh, p["leo"], invited_by=p["jules"])
+    _join(db, nh, x["omar"], invited_by=p["jules"])
     db.flush()
 
     seed_history(db, p)
@@ -360,7 +360,7 @@ def seed_history(db: Session, p: dict[str, User]) -> None:
 
     # Completed: the minimum was reached and the plan ran.
     _past_trip(
-        db, x["marcus"], [x["marcus"], x["mia"], x["tom"], x["omar"], p["jules"], p["hon"]],
+        db, x["marcus"], [x["marcus"], x["mia"], x["tom"], x["omar"], p["jules"], x["rachel"]],
         day=date(2026, 11, 14), hours=(8, 21), invited={x["mia"].id: x["marcus"], x["tom"].id: x["mia"]},
         dropout=(x["tom"], "Really sorry, my sister's flight got moved to tomorrow morning and I'm on airport duty. "
                            "Have fun without me."),
@@ -385,7 +385,7 @@ def seed_history(db: Session, p: dict[str, User]) -> None:
         ],
     )
     _past_trip(
-        db, p["ana"], [p["ana"], p["dev"], p["sam"], p["maya"]],
+        db, p["ana"], [p["ana"], p["dev"], p["sam"], p["jules"]],
         day=date(2026, 11, 21), hours=(18, 22),
         dropout=(p["sam"], "Woke up with a fever, so I'm staying in tonight. Save me some of the spicy broth."),
         line_code="HP", title="Hotpot night and board games in Astoria", area="Astoria, Queens",
@@ -414,8 +414,8 @@ def seed_history(db: Session, p: dict[str, User]) -> None:
         ]
 
     _past_trip(
-        db, p["priya"], [p[w] for w in ("priya", "maya", "dev", "leo", "hon", "noor")],
-        day=date(2026, 11, 26), overage_each=1100, paid={"maya", "dev", "noor"}, reminded={"hon": 2},
+        db, p["priya"], [p[w] for w in ("priya", "ana", "dev", "theo", "hon", "noor")],
+        day=date(2026, 11, 26), overage_each=1100, paid={"ana", "dev", "noor"}, reminded={"hon": 2},
         hours=(15, 22),
         line_code="TG", title="Thanksgiving dinner", area="Upper West Side",
         summary="Thanksgiving at Xiaoyu's: a 16 lb turkey, all the sides, and pie from the bakery down the block. "
@@ -467,7 +467,7 @@ def seed_history(db: Session, p: dict[str, User]) -> None:
         ],
     )
     _past_trip(
-        db, p["leo"], [p[w] for w in ("leo", "hon", "jules", "noor", "theo")],
+        db, p["leo"], [p["leo"], x["ethan"], p["jules"], p["noor"], p["theo"]],
         day=date(2026, 12, 5), hours=(6, 22),
         line_code="SK", title="Catskills ski trip", area="Hunter, New York",
         summary="A van up to Hunter Mountain for a full day on the slopes. Lift tickets and rentals sorted "
