@@ -42,6 +42,14 @@ PERSONAS = [
 ]
 
 # Sidequest staff. Kept apart from PERSONAS so the demo crowd never adds an admin to a quest.
+# Profile pictures for some of the sample people. The rest show their initials, as most people do.
+AVATARS = {
+    "dev": "/avatars/jerome.jpg",
+    "priya": "/avatars/xiaoyu.jpg",
+    "theo": "/avatars/karthik.jpg",
+    "sam": "/avatars/sam.jpg",
+}
+
 ADMINS = [("kai", "Kai", "kai@sidequest.demo", "#FF8A5B")]
 
 COLORS = [p[3] for p in PERSONAS]
@@ -56,6 +64,7 @@ def ensure_personas(db: Session) -> dict[str, User]:
             u = User(id=f"usr_{persona}", name=name, email=email, color=color, is_demo=True, persona=persona)
             db.add(u)
         u.name, u.email = name, email
+        u.avatar_url = AVATARS.get(persona)
         u.is_admin = any(a[0] == persona for a in ADMINS)
         out[persona] = u
     db.flush()

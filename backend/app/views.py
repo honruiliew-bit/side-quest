@@ -23,7 +23,7 @@ def iso(dt):
 def user_out(u: User | None) -> dict | None:
     if not u:
         return None
-    return {"id": u.id, "name": u.name, "initials": u.initials, "color": u.color, "persona": u.persona,
+    return {"id": u.id, "name": u.name, "initials": u.initials, "color": u.color, "avatar_url": u.avatar_url, "persona": u.persona,
             "is_admin": bool(u.is_admin), "is_guest": bool(u.is_guest)}
 
 

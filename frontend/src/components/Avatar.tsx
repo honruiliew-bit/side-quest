@@ -4,7 +4,7 @@ export function Avatar({ user, size = 36, ring }: { user: UserLite; size?: numbe
   return (
     <span
       title={user.name}
-      className="inline-grid shrink-0 place-items-center rounded-full border-2 border-ink font-bold text-ink"
+      className="inline-grid shrink-0 place-items-center overflow-hidden rounded-full border-2 border-ink font-bold text-ink"
       style={{
         width: size,
         height: size,
@@ -14,7 +14,12 @@ export function Avatar({ user, size = 36, ring }: { user: UserLite; size?: numbe
         boxShadow: ring ? "0 0 0 2px var(--stock), 0 0 0 4px var(--money)" : undefined,
       }}
     >
-      {user.initials}
+      {user.avatar_url ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={user.avatar_url} alt="" className="h-full w-full rounded-full object-cover" />
+      ) : (
+        user.initials
+      )}
     </span>
   );
 }

@@ -65,6 +65,10 @@ async def lifespan(app: FastAPI):
         with session_scope() as db:
             if seed_if_empty(db):
                 log.info("seeded demo quests")
+        with session_scope() as db:
+            # Names and pictures of the sample people follow the code without replacing the trips.
+            from app.auth import ensure_personas
+            ensure_personas(db)
     log.info("PayPal mode: %s. AI: %s.", paypal_mode(), "claude" if settings.ai_enabled else "offline")
     task = asyncio.create_task(_clock())
     async with mcp.session_manager.run():

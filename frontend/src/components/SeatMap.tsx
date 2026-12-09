@@ -50,7 +50,14 @@ export function SeatMap({ q }: { q: QuestDetail }) {
                 className={`seat-box ${m ? "seat-filled" : "seat-empty"} ${m && m.id === me ? "seat-you" : ""}`}
                 aria-label={m ? `Seat ${s.seat}, ${m.user.name}` : `Seat ${s.seat}, open`}
               >
-                {m ? m.user.initials : s.seat}
+                {m?.user.avatar_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={m.user.avatar_url} alt="" className="h-full w-full rounded-[8px_8px_2px_2px] object-cover" />
+                ) : m ? (
+                  m.user.initials
+                ) : (
+                  s.seat
+                )}
               </div>
               <div className="min-h-[18px] text-[13px] font-semibold">
                 {m ? (m.id === me ? `${m.user.name} (you)` : m.user.name) : !joinable ? "Empty" : s.is_minimum ? "Runs from here" : "Open"}
