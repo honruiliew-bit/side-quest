@@ -44,10 +44,10 @@ PERSONAS = [
 # Sidequest staff. Kept apart from PERSONAS so the demo crowd never adds an admin to a quest.
 # Profile pictures for some of the sample people. The rest show their initials, as most people do.
 AVATARS = {
-    "dev": "/avatars/jerome.jpg",
-    "priya": "/avatars/xiaoyu.jpg",
-    "theo": "/avatars/karthik.jpg",
-    "sam": "/avatars/sam.jpg",
+    "dev": "/avatars/jerome-coffee.jpg",
+    "priya": "/avatars/xiaoyu-waterfall.jpg",
+    "theo": "/avatars/karthik-snowcamp.jpg",
+    "sam": "/avatars/sam-pug.jpg",
 }
 
 ADMINS = [("kai", "Kai", "kai@sidequest.demo", "#FF8A5B")]

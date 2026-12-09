@@ -51,7 +51,7 @@ class User(Base):
     name: Mapped[str] = mapped_column(String(80))
     email: Mapped[str] = mapped_column(String(200), unique=True, index=True)
     color: Mapped[str] = mapped_column(String(9), default="#FFC93C")
-    # A path on the web app, such as /avatars/sam.jpg. Empty shows initials on the color.
+    # A path on the web app, such as /avatars/sam-pug.jpg. Empty shows initials on the color.
     avatar_url: Mapped[str | None] = mapped_column(String(300), nullable=True)
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
     # PBKDF2 hash of the password. Empty for sample people, guests, and people an AI agent signed up by email.
